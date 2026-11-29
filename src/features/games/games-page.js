@@ -136,9 +136,12 @@ export async function renderGame(root, ctx, { params }) {
   } else if (game.id === 'duel') {
     document.body.classList.add('duel-mode');
     current = duelGame({ onProgress, cards: gameCards(data, 10), pool: data.cards,
-      onDone: (r) => {
+      onDone: async (r) => {
         document.body.classList.remove('duel-mode');
         const [a, b] = r.scores;
+        // Trò 2 người không chấm sao: lưu số trận và tỉ số trận gần nhất.
+        await ctx.repo.saveSettings({ duel_played: (ctx.settings.duel_played || 0) + 1, duel_last: `${a}–${b}` });
+        await ctx.refreshSettings();
         resultView(a === b ? 'Hòa!' : a > b ? 'Đỏ thắng!' : 'Xanh thắng!', [`Đỏ ${a} – ${b} Xanh`]);
       } });
   }

@@ -41,8 +41,9 @@ export async function genderVoice(gender) {
 }
 
 /** speak(text, rate, { gender: 'female'|'male' }) */
-export async function speak(text, rate = 1, { gender = null } = {}) {
-  if (!ttsSupported() || !text) return false;
+let keep = null; // giữ tham chiếu câu đang đọc: Chrome có thể dọn mất và không báo onend
+export async function speak(text, rate = 1, { gender = null, onEnd = null, isCancelled = null } = {}) {
+  if (!ttsSupported() || !text) { onEnd?.(); return false; }
   let voice = gender ? await genderVoice(gender) : null;
   let exact = !!voice;
   if (!voice && gender) {
@@ -56,11 +57,14 @@ export async function speak(text, rate = 1, { gender = null } = {}) {
     speechSynthesis.cancel();
     await new Promise((r) => setTimeout(r, 60));
   }
+  if (isCancelled?.()) { onEnd?.(); return false; } // đã bấm dừng trong lúc chờ giọng đọc
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'zh-CN';
   if (voice) u.voice = voice;
   u.rate = rate;
   if (gender && !exact) { u.pitch = gender === 'male' ? 0.5 : 1.45; if (gender === 'male') u.rate = rate * 0.95; }
+  if (onEnd) { u.onend = onEnd; u.onerror = onEnd; }
+  keep = u;
   speechSynthesis.speak(u);
   return !!voice;
 }

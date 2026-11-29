@@ -285,11 +285,16 @@ export async function renderReader(root, ctx, { params }) {
         return;
       }
       if (!ttsSupported()) return resolve();
-      speak(st.hanzi, rate, { gender: st.speaker ? voiceOf(st.speaker) : null }).then(() => {
-        const u = speechSynthesis;
-        const wait = setInterval(() => { if (!u.speaking) { clearInterval(wait); resolve(); } }, 120);
-        stopSeg = () => { clearInterval(wait); u.cancel(); resolve(); };
-      });
+      // Chờ máy báo đọc xong. Phòng khi máy không báo: coi là xong nếu im lặng liên tục 2,5 giây.
+      let cancelled = false;
+      let quietSince = Date.now();
+      const finish = () => { clearInterval(wait); resolve(); };
+      const wait = setInterval(() => {
+        if (speechSynthesis.speaking || speechSynthesis.pending) quietSince = Date.now();
+        else if (Date.now() - quietSince > 2500) finish();
+      }, 200);
+      stopSeg = () => { cancelled = true; speechSynthesis.cancel(); finish(); };
+      speak(st.hanzi, rate, { gender: st.speaker ? voiceOf(st.speaker) : null, onEnd: finish, isCancelled: () => cancelled });
     });
   }
   function stopAll() { playingAll = false; stopSeg?.(); updatePlayBtn(); }
@@ -384,7 +389,9 @@ export async function renderReader(root, ctx, { params }) {
     playBtn.setAttribute('aria-label', playingAll ? 'Dừng' : 'Nghe cả bài');
     posLabel.textContent = `Câu ${current + 1}/${flat.length}`;
   }
+  let playRun = 0; // mỗi lần bấm nghe là một lượt; lượt cũ tự dừng, không đọc chồng nhau
   async function playAll() {
+    const run = ++playRun;
     playingAll = true;
     updatePlayBtn();
     if (ytFrame && timed.length) {
@@ -395,7 +402,7 @@ export async function renderReader(root, ctx, { params }) {
       return;
     }
     const start = current >= flat.length - 1 ? 0 : current;
-    for (let i = start; i < flat.length && playingAll; i++) {
+    for (let i = start; i < flat.length && playingAll && run === playRun; i++) {
       setCurrent(i);
       if (mode === 'step') renderStep();
       updatePlayBtn();
@@ -403,6 +410,7 @@ export async function renderReader(root, ctx, { params }) {
       await playSentence(flat[i]);
       await new Promise((r) => setTimeout(r, 250));
     }
+    if (run !== playRun) return;
     playingAll = false;
     updatePlayBtn();
   }

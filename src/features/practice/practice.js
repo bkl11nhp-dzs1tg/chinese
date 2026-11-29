@@ -132,6 +132,7 @@ export async function renderHub(root, ctx, { query = {}, name } = {}) {
     race: s.best_race ? `Kỷ lục ${s.best_race} từ` : 'Chưa chơi',
     build: s.build_done ? `Đã xây ${s.build_done} câu` : 'Chưa chơi',
     listen: s.best_listen != null ? `Tốt nhất ${s.best_listen}/10` : 'Chưa chơi',
+    duel: s.duel_played ? `${s.duel_played} trận · ${s.duel_last}` : 'Chưa chơi',
   };
   const setScope = async (v) => { await ctx.repo.saveSettings({ practice_scope: v }); await ctx.refreshSettings(); ctx.navigate(`${tab === 'games' ? 'games' : 'practice'}?scope=${v}`); };
   const scopeLabel = /^L\d+(,L\d+)*$/.test(scope) ? (() => { const n = scope.split(',').map((x) => Number(x.slice(1))); return n.length === 1 ? `Bài ${n[0]}` : n.length <= 4 ? `Bài ${n.join(', ')}` : `${n.length} bài đã chọn`; })() : (SCOPES.find((x) => x[0] === scope)?.[1] || '');

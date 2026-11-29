@@ -176,8 +176,13 @@ async function boot() {
     try {
       const r = await syncNow(repo);
       paintSync();
-      // Có dữ liệu mới từ máy khác: vẽ lại trang (trừ khi đang trong màn học toàn màn hình).
-      if (r.changedLocal && !document.body.classList.contains('focus-mode')) { await ctx.refreshSettings(); router.reload(main, ctx); }
+      // Có dữ liệu mới: chỉ vẽ lại các trang danh sách / tổng quan. Trang đang nghe (bài hát, bài khóa, MP3 của bài),
+      // màn học và hộp thoại đang mở thì để yên, lần chuyển trang sau sẽ tự lấy dữ liệu mới.
+      if (r.changedLocal) {
+        await ctx.refreshSettings();
+        const safe = /^#\/(today|stats|lessons|readings|practice|games|cards)?(\?|$)/.test(location.hash || '#/');
+        if (safe && !document.body.classList.contains('focus-mode') && !document.querySelector('dialog[open]')) router.reload(main, ctx);
+      }
     } catch (e) {
       paintSync('error');
       if (e.status === 401) syncBtn.title = 'Phiên đăng nhập hết hạn, hãy đăng nhập lại';
