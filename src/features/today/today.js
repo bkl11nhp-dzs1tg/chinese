@@ -5,7 +5,7 @@ import { h, mount } from '../../ui/dom.js';
 import { icon, badgeIcon } from '../../ui/icons.js';
 import { newLearnedToday, timeTotals, streak, formatDuration, startOfDay } from '../../core/stats.js';
 import { newCardQueue } from '../../core/lessons.js';
-import { TRACKS, MINUTES, buildRoadmap, lessonSteps, rankSkills, stepDone, swapSkill } from '../../core/roadmap.js';
+import { TRACKS, MINUTES, rebuildRoadmap, lessonSteps, rankSkills, stepDone, swapSkill } from '../../core/roadmap.js';
 import { translateSentences } from '../../core/translate-set.js';
 import { pictureCount } from '../../core/pictures.js';
 import { loadPictures } from '../pictures/pictures.js';
@@ -105,12 +105,17 @@ async function roadmapCard(ctx, data, { due, now, dayEvents }) {
   const isDone = (x) => stepDone(x, { due, dayEvents, skillStats: s.skill_stats || {}, dayStart, lessonState: stateOf });
 
   let plan = s.roadmap;
-  const make = async (track, minutes) => {
-    plan = { day, track, minutes, steps: buildRoadmap({ track, minutes, due, lessons: steps(), ranked, games: s.games_enabled !== false }).map((x) => ({ ...x, since: Date.now() })) };
+  // Đổi kiểu / đổi phút / thêm lượt: các bước đã xong hôm nay luôn được giữ.
+  const make = async (track, minutes, more = false) => {
+    const kept = plan?.day === day && Array.isArray(plan.steps) ? plan.steps.filter(isDone).map((x) => ({ ...x, done: true })) : [];
+    const next = rebuildRoadmap(kept, { track, minutes, more, due, lessons: steps(), ranked, games: s.games_enabled !== false });
+    plan = { v: 2, day, track, minutes, steps: next.map((x) => ({ ...x, since: x.since || Date.now() })) };
     await save();
   };
   const save = async () => { await ctx.repo.saveSettings({ roadmap: plan }); s.roadmap = plan; };
-  if (!plan || plan.day !== day || !Array.isArray(plan.steps)) await make(plan?.track || 'mix', plan?.minutes || nearest);
+  if (!plan || plan.day !== day || plan.v !== 2 || !Array.isArray(plan.steps)) await make(plan?.track || 'mix', plan?.minutes || nearest);
+  // Bước vừa xong: ghi lại để không bị mất dấu về sau.
+  if (plan.steps.some((x) => !x.done && isDone(x))) { plan = { ...plan, steps: plan.steps.map((x) => (isDone(x) ? { ...x, done: true } : x)) }; await save(); }
 
   const el = h('section', { class: 'card px-box rm-card', 'aria-label': 'Lộ trình hôm nay' });
   const go = () => { try { sessionStorage.setItem('chinese-roadmap', '1'); } catch { /* bỏ qua */ } };
@@ -135,10 +140,10 @@ async function roadmapCard(ctx, data, { due, now, dayEvents }) {
           h('span', { class: 'rm-dot' }, icon(marks[i] ? 'check' : x.icon)),
           h('span', { class: 'rm-info' }, h('strong', {}, x.label), h('small', {}, x.sub)),
           h('span', { class: 'rm-min' }, `${x.min}′`)),
-        x.kind === 'skill' && !marks[i] ? h('button', { class: 'rm-swap', type: 'button', 'aria-label': `Đổi ${x.label} sang kỹ năng khác`, title: 'Đổi kỹ năng', onclick: async () => { plan = { ...plan, steps: swapSkill(plan.steps, x.id, ranked) }; await save(); draw(); } }, icon('refresh')) : null))),
+        x.kind === 'skill' && !marks[i] ? h('button', { class: 'rm-swap', type: 'button', 'aria-label': `Đổi ${x.label} sang kỹ năng khác`, title: 'Đổi kỹ năng', onclick: async () => { plan = { ...plan, steps: swapSkill(plan.steps, i, ranked) }; await save(); draw(); } }, icon('refresh')) : null))),
       current
         ? h('a', { class: 'btn primary big block', href: current.href, onclick: go }, icon('play'), `${nDone ? 'Tiếp tục' : 'Bắt đầu'}: ${current.label}`)
-        : h('button', { class: 'btn primary big block', type: 'button', onclick: async () => { await make(plan.track, plan.minutes); draw(); } }, icon('plus'), 'Thêm một lượt'));
+        : h('button', { class: 'btn primary big block', type: 'button', onclick: async () => { await make(plan.track, plan.minutes, true); draw(); } }, icon('plus'), 'Thêm một lượt'));
   }
   draw();
   return el;

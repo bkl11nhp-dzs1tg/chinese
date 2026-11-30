@@ -40,7 +40,9 @@ export async function render(root, ctx, { query }) {
       await ctx.repo.saveSettings({ active_lesson_id: lesson.id });
       s = await ctx.refreshSettings();
     }
-    const fresh = newCardQueue([lesson], data.cardsById, data.statesById, lesson.id).filter((c) => lesson.vocab_ids.includes(c.id));
+    const limit = Math.max(0, Number(query.n) || 0);
+    const all = newCardQueue([lesson], data.cardsById, data.statesById, lesson.id).filter((c) => lesson.vocab_ids.includes(c.id));
+    const fresh = limit ? all.slice(0, limit) : all; // lộ trình ngắn: học trước một phần từ
     if (query.again || !fresh.length) {
       // Xem lại: ôn toàn bộ từ đã học của bài, kể cả khi chưa đến hạn
       const learned = lesson.vocab_ids.map((id) => data.statesById.get(id)).filter(Boolean).map((st) => ({ ...st, due_at: 0 }));

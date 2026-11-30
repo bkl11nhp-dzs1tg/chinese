@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { TRACKS, MINUTES, SKILL_MIN, buildRoadmap, lessonSteps, rankSkills, stepDone, swapSkill } from '../src/core/roadmap.js';
+import { TRACKS, MINUTES, SKILL_MIN, buildRoadmap, rebuildRoadmap, lessonSteps, rankSkills, stepDone, swapSkill } from '../src/core/roadmap.js';
 import { SKILLS } from '../src/core/practice.js';
 import { translateSentences, grammarFor } from '../src/core/translate-set.js';
 import { buildPictureSet, confusable, picOf } from '../src/core/pictures.js';
@@ -25,7 +25,7 @@ describe('lộ trình', () => {
       const keys = r.filter((s) => s.kind !== 'lesson').map((s) => s.key);
       expect(new Set(keys).size).toBe(keys.length);
       const sum = r.reduce((n, s) => n + s.min, 0);
-      expect(sum).toBeLessThanOrEqual(m + 8);
+      expect(sum, `${t.id} ${m}`).toBe(m);
       if (t.id === 'mix') expect(r.some((s) => s.kind === 'lesson')).toBe(true);
       if (t.id === 'mix' && m >= 20) expect(r.some((s) => s.kind === 'skill')).toBe(true);
       if (t.id === 'weak') expect(r.some((s) => s.kind === 'lesson')).toBe(false);
@@ -53,9 +53,37 @@ describe('lộ trình', () => {
     expect(stepDone(cards, { due: 9, dayEvents: [{ activity: 'review', created_at: NOW + 1 }, { activity: 'review', created_at: NOW + 2 }] })).toBe(true);
     expect(stepDone(cards, { due: 9, dayEvents: [{ activity: 'review', created_at: NOW - 1 }] })).toBe(false);
   });
+  it('tổng phút đúng bằng số đã chọn với nhiều tình huống', () => {
+    const big = lessonSteps({ ...lesson, texts: [{ lines: Array(29).fill({}) }] }, { ...st, total: 48 }, null, { pictures: 9, sentences: 9 });
+    const late = lessonSteps(lesson, { ...st, learned: 20 }, { picture_best: 1 }, { pictures: 9, sentences: 9 });
+    for (const lessons of [ls, big, late, []]) for (const due of [0, 3, 12, 90]) for (const games of [true, false]) for (const t of TRACKS) for (const m of MINUTES) {
+      const r = buildRoadmap({ track: t.id, minutes: m, due, lessons, ranked, games });
+      expect(r.reduce((n, s) => n + s.min, 0), `${t.id} ${m} due${due}`).toBe(m);
+      for (const s of r) expect(s.min).toBeGreaterThan(0);
+    }
+    const w = buildRoadmap({ track: 'lesson', minutes: 10, lessons: big, ranked })[0];
+    expect(w).toMatchObject({ key: 'words', goal: 30 });
+    expect(w.href).toContain('&n=30');
+    expect(stepDone(w, { lessonState: () => ({ st: { ...st, total: 48, learned: 30 }, p: null }) })).toBe(true);
+  });
+  it('đổi phút hoặc đổi kiểu giữ bước đã xong, không lặp lại, tổng vẫn khớp', () => {
+    const first = buildRoadmap({ track: 'mix', minutes: 20, due: 12, lessons: ls, ranked });
+    const done = [first[0], first.at(-1)].map((s) => ({ ...s, done: true }));
+    for (const t of TRACKS) for (const m of [20, 30, 45]) {
+      const r = rebuildRoadmap(done, { track: t.id, minutes: m, due: 12, lessons: ls, ranked });
+      expect(r.slice(0, 2)).toEqual(done);
+      expect(new Set(r.map((s) => s.id)).size).toBe(r.length);
+      expect(r.reduce((n, s) => n + s.min, 0), `${t.id} ${m}`).toBe(m);
+    }
+    // Đã làm nhiều hơn số phút mới chọn: chỉ còn các bước đã xong.
+    expect(rebuildRoadmap(first.map((s) => ({ ...s, done: true })), { track: 'mix', minutes: 10, lessons: ls, ranked }).length).toBe(first.length);
+    const more = rebuildRoadmap(done, { track: 'mix', minutes: 20, more: true, lessons: ls, ranked });
+    expect(more.filter((s) => !s.done).reduce((n, s) => n + s.min, 0)).toBe(20);
+    expect(stepDone({ kind: 'skill', key: 'listen', done: true }, {})).toBe(true);
+  });
   it('đổi kỹ năng không tạo trùng', () => {
     const r = buildRoadmap({ track: 'weak', minutes: 20, ranked });
-    const s = swapSkill(r, r[0].id, ranked);
+    const s = swapSkill(r, 0, ranked);
     expect(s[0].key).not.toBe(r[0].key);
     expect(new Set(s.map((x) => x.key)).size).toBe(s.length);
   });

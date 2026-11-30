@@ -120,8 +120,8 @@ Chọn **kiểu học** và **thời lượng** (10, 20, 30, 45 phút):
 
 - Thẻ đến hạn chiếm nhiều nhất khoảng 1/3 thời lượng. Còn dư vài phút thì thêm trò chơi.
 - **Kỹ năng yếu**: tỷ lệ đúng 30 ngày gần nhất, trừ thêm 3 điểm % cho mỗi ngày chưa luyện (tối đa 7 ngày). Kỹ năng chưa luyện tính như 55%. Kỹ năng đã luyện hôm nay xếp sau.
-- Phút ghi ở mỗi bước là **ước tính cố định**, không phải thời gian thật của bạn.
-- Lộ trình giữ nguyên trong ngày, sang ngày mới tự lập lại. Đổi kiểu hoặc thời lượng thì lập lại ngay. Nút ↻ đổi một kỹ năng.
+- Phút ghi ở mỗi bước là **ước tính**, không phải thời gian thật của bạn. Tổng các bước bằng số phút đã chọn; phút lẻ được chia vào các bước. Bài nhiều từ mà chọn thời lượng ngắn thì học trước một phần từ.
+- Lộ trình giữ nguyên trong ngày, sang ngày mới tự lập lại. Đổi kiểu hoặc thời lượng thì các bước **đã xong được giữ** và trừ vào số phút mới, chỉ phần chưa làm được lập lại. “Thêm một lượt” thêm trọn số phút đã chọn. Nút ↻ đổi một kỹ năng.
 - Bước tự đánh dấu xong theo dữ liệu học thật. Riêng bước của bài được tính xong khi **đã làm** (không cần đạt ngưỡng), trừ kiểm tra thì phải đạt.
 
 → `src/core/roadmap.js`, `src/features/today/today.js`
