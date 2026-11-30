@@ -1,11 +1,14 @@
-// Màn hình Hôm nay (mục 9.1): một nút chính "Học tiếp", vòng mục tiêu phút học, chuỗi ngày.
+// Màn hình Hôm nay (mục 9.1): vòng mục tiêu phút học, lộ trình gợi ý trong ngày (bài + kỹ năng), bài đang học, tuần này.
 // Không có thông báo trách móc khi bỏ ngày.
 
 import { h, mount } from '../../ui/dom.js';
 import { icon, badgeIcon } from '../../ui/icons.js';
 import { newLearnedToday, timeTotals, streak, formatDuration, startOfDay } from '../../core/stats.js';
-import { newCardQueue, nextLessonStep } from '../../core/lessons.js';
-import { SKILLS } from '../../core/practice.js';
+import { newCardQueue } from '../../core/lessons.js';
+import { TRACKS, MINUTES, buildRoadmap, lessonSteps, rankSkills, stepDone, swapSkill } from '../../core/roadmap.js';
+import { translateSentences } from '../../core/translate-set.js';
+import { pictureCount } from '../../core/pictures.js';
+import { loadPictures } from '../pictures/pictures.js';
 import { recentInfo } from '../practice/practice.js';
 import { dayKey, addDays } from '../../core/stats.js';
 
@@ -39,13 +42,7 @@ export async function render(root, ctx) {
 
   const ring = goalRing(totals.today / 60000, s.session_minutes);
 
-  // Bước tiếp theo của bài đang học
-  let lessonCta = null;
-  if (active) {
-    const rp = await ctx.repo.get('reading_progress', `lesson:${active.id}`);
-    const next = data.lessons[data.lessons.indexOf(active) + 1] || null;
-    lessonCta = nextLessonStep(active, activeSt, { readFinished: !!rp?.finished, readStarted: !!rp, threshold: s.pass_threshold, next });
-  }
+  const roadmap = await roadmapCard(ctx, data, { due, now, dayEvents: events });
 
   mount(root,
     h('div', { class: 'large-title' },
@@ -54,58 +51,98 @@ export async function render(root, ctx) {
         h('span', { class: 'stat-chip flame', title: 'Chuỗi ngày học', 'aria-label': `Chuỗi ${st} ngày` }, icon('flame'), String(st)),
       )),
 
-    h('div', { class: 'today-top' }, h('div', { class: 'hero px-box today-hero' },
-      h('img', { class: 'deco deco-branch', src: './art/deco/branch.webp', alt: '', 'aria-hidden': 'true' }),
-      h('div', { class: 'row nowrap', style: { alignItems: 'center', gap: '16px' } },
-        h('div', { style: { flex: 1 } },
-          h('div', { class: 'q-type' }, 'Mục tiêu hôm nay'),
-          h('h2', { style: { margin: '4px 0' } }, nothingToDo ? 'Xong hôm nay' : `${due} thẻ ôn · ${suggestedNew} từ mới`),
-          h('p', { class: ['muted', 'small', totals.today >= s.session_minutes * 60000 ? 'goal-hit' : ''], style: { margin: 0 } }, totals.today >= s.session_minutes * 60000 ? `Vượt mục tiêu ${s.session_minutes} phút` : `${formatDuration(totals.today)} / ${s.session_minutes} phút`)),
-        ring),
-      h('ul', { class: 'plan-list' },
-        planRow('repeat', 'Ôn tập đến hạn', due ? `${due} thẻ` : 'không có', due ? 'learning' : ''),
-        planRow('sparkle', 'Từ mới', suggestedNew ? `${suggestedNew} từ` : 'đủ hôm nay', suggestedNew ? 'new' : ''),
-        planRow('pencil', 'Luyện tập', active ? `Bài ${active.unit ?? ''}` : '—', ''),
-        planRow('game', 'Trò chơi cuối buổi', s.games_enabled ? 'nối cặp' : 'tắt', '')),
-      h('div', { class: 'stack hero-actions' },
-        h('a', { class: 'btn primary big block', href: '#/session' }, icon('play'), nothingToDo ? 'Học thêm' : 'Bắt đầu buổi học'),
-        due ? h('a', { class: 'btn big block', href: '#/session?mode=review' }, icon('repeat'), `Chỉ ôn tập (${due})`) : null,
-        recentN > 0 ? h('a', { class: 'btn tinted big block', href: '#/practice/qa?scope=recent' }, icon('chat'), `Hỏi đáp từ vừa học (${recentN})`) : null)),
+    h('div', { class: 'td-grid' },
+      h('div', { class: 'td-side' },
+        h('div', { class: 'hero px-box today-hero' },
+          h('img', { class: 'deco deco-branch', src: './art/deco/branch.webp', alt: '', 'aria-hidden': 'true' }),
+          h('div', { class: 'row nowrap', style: { alignItems: 'center', gap: '16px' } },
+            h('div', { style: { flex: 1 } },
+              h('div', { class: 'q-type' }, 'Mục tiêu hôm nay'),
+              h('h2', { style: { margin: '4px 0' } }, nothingToDo ? 'Xong phần thẻ' : `${due} thẻ ôn · ${suggestedNew} từ mới`),
+              totals.today >= s.session_minutes * 60000 ? h('p', { class: 'small goal-hit', style: { margin: 0 } }, 'Đạt mục tiêu') : null),
+            ring),
+          h('div', { class: 'stack hero-actions' },
+            h('a', { class: 'btn tinted big block', href: '#/session' }, icon('cards'), nothingToDo ? 'Học thêm thẻ' : 'Học thẻ'),
+            recentN > 0 ? h('a', { class: 'btn tinted big block', href: '#/practice/qa?scope=recent' }, icon('chat'), `Hỏi đáp từ vừa học (${recentN})`) : null)),
 
-    active ? h('div', { class: 'today-active' },
-      h('div', { class: 'section-title today-st' }, activeSt.status === 'done' ? 'Bài vừa hoàn thành' : 'Bài đang học'),
-      h('div', { class: 'group active-group' },
-        h('a', { class: 'lesson-card', style: { boxShadow: 'none' }, href: `#/lesson/${encodeURIComponent(active.id)}` },
+        active ? h('a', { class: 'lesson-card td-lesson', href: `#/lesson/${encodeURIComponent(active.id)}` },
           h('span', { class: 'thumb' }, h('img', { src: `./lessons/${encodeURIComponent(active.id)}.webp`, alt: '', onerror: (e) => e.target.remove() })),
           h('span', { class: 'info' },
             h('span', { class: 'num' }, `BÀI ${active.unit ?? ''} · ${activeSt.learned}/${activeSt.total} TỪ`),
             h('span', { class: 'han t' }, active.title),
             h('span', { class: 'vi' }, active.title_vi || ''),
-            h('span', { class: 'bar thin' }, h('span', { style: { width: `${activeSt.total ? (activeSt.learned / activeSt.total) * 100 : 0}%` } }))),
-          icon('chevron')),
-        h('div', { class: 'active-body' },
-          h('div', { class: 'mini-steps' },
-            miniStep('cards', 'Từ mới', `${activeSt.learned}/${activeSt.total}`, activeSt.total > 0 && activeSt.learned === activeSt.total),
-            miniStep('lessons', 'Bài khóa', active.texts?.length ? `${active.texts.reduce((n, t) => n + t.lines.length, 0)} câu` : '—', !['words', 'read'].includes(lessonCta.id)),
-            miniStep('trophy', 'Kiểm tra', activeSt.test_best != null ? `${Math.round(activeSt.test_best * 100)}%` : 'chưa làm', activeSt.status === 'done')),
-          h('a', { class: 'btn tinted block', href: lessonCta.href }, lessonCta.label))),
-    ) : null),
+            h('span', { class: ['bar', 'thin', activeSt.status === 'done' ? 'good' : ''] }, h('span', { style: { width: `${activeSt.total ? (activeSt.learned / activeSt.total) * 100 : 0}%` } }))),
+          icon('chevron')) : null,
 
-    h('div', { class: 'today-bottom' },
-      h('section', { class: 'card px-box week-card' },
-        h('div', { class: 'row between nowrap' },
-          h('div', {}, h('div', { class: 'q-type' }, 'Tuần này'), h('strong', { class: 'week-total' }, `${formatDuration(totals.week)} · ${doneLessons}/${data.lessons.length} bài xong`)),
-          h('span', { class: ['streak-badge', st ? 'on' : ''] }, icon('flame'), h('span', {}, st ? `${st} ngày liên tiếp` : 'Bắt đầu chuỗi'))),
-        h('div', { class: 'week-strip' }, weekDays(sessions, now))),
-      h('section', { class: 'card px-box' },
-        h('div', { class: 'row between' }, h('div', { class: 'q-type' }, 'Luyện theo kỹ năng'), h('a', { class: 'small link-more', href: '#/practice' }, 'Tất cả', icon('chevron'))),
-        h('div', { class: 'skill-mini' }, SKILLS.slice(0, 6).map((k) => h('a', { class: ['skill-pill', `tone-${k.tone}`], href: `#/practice/${k.id}` },
-          h('span', { class: 'sk-ic' }, icon(k.icon)), h('span', {}, k.label)))))),
-
-  );
+        h('section', { class: 'card px-box week-card' },
+          h('div', { class: 'row between nowrap' },
+            h('div', {}, h('div', { class: 'q-type' }, 'Tuần này'), h('strong', { class: 'week-total' }, `${formatDuration(totals.week)} · ${doneLessons}/${data.lessons.length} bài xong`))),
+          h('div', { class: 'week-strip' }, weekDays(sessions, now)))),
+      roadmap));
 }
 
-const tile = (v, l) => h('div', { class: 'tile px-box' }, h('div', { class: 'value' }, v), h('div', { class: 'label' }, l));
+/** Lộ trình trong ngày: chọn kiểu học + thời lượng, danh sách bước tự đánh dấu khi làm xong. */
+async function roadmapCard(ctx, data, { due, now, dayEvents }) {
+  const s = ctx.settings;
+  const day = dayKey(now);
+  const dayStart = startOfDay(now);
+  const threshold = s.pass_threshold;
+  const pics = (await loadPictures())?.words;
+  const recentEvents = await ctx.repo.byIndex('review_events', 'created_at', IDBKeyRange.lowerBound(now - 30 * 86_400_000));
+  const readDone = new Map((await ctx.repo.getAll('reading_progress')).map((p) => [p.reading_id, !!p.finished]));
+  const stateOf = (id) => (data.statusById.has(id) ? { st: data.statusById.get(id), p: data.progressById.get(id), readFinished: readDone.get(`lesson:${id}`), threshold } : null);
+  // Bước còn lại của bài đang học và hai bài kế.
+  const from = data.active ? data.lessons.indexOf(data.active) : 0;
+  const steps = () => data.lessons.slice(from).filter((l) => data.statusById.get(l.id).status !== 'done').slice(0, 3).flatMap((l) => {
+    const x = stateOf(l.id);
+    return lessonSteps(l, x.st, x.p, { readFinished: x.readFinished, threshold, pictures: pictureCount(pics, l.vocab_ids.map((id) => data.cardsById.get(id))), sentences: translateSentences([l], data.exercisesByLesson).length });
+  });
+  // Kỹ năng đã luyện hôm nay xếp sau.
+  const doneToday = (id) => (s.skill_stats?.[id]?.at || 0) >= dayStart;
+  const order = rankSkills(recentEvents, now);
+  const ranked = [...order.filter((id) => !doneToday(id)), ...order.filter(doneToday)];
+  const nearest = MINUTES.reduce((a, b) => (Math.abs(b - s.session_minutes) < Math.abs(a - s.session_minutes) ? b : a));
+  const isDone = (x) => stepDone(x, { due, dayEvents, skillStats: s.skill_stats || {}, dayStart, lessonState: stateOf });
+
+  let plan = s.roadmap;
+  const make = async (track, minutes) => {
+    plan = { day, track, minutes, steps: buildRoadmap({ track, minutes, due, lessons: steps(), ranked, games: s.games_enabled !== false }).map((x) => ({ ...x, since: Date.now() })) };
+    await save();
+  };
+  const save = async () => { await ctx.repo.saveSettings({ roadmap: plan }); s.roadmap = plan; };
+  if (!plan || plan.day !== day || !Array.isArray(plan.steps)) await make(plan?.track || 'mix', plan?.minutes || nearest);
+
+  const el = h('section', { class: 'card px-box rm-card', 'aria-label': 'Lộ trình hôm nay' });
+  const go = () => { try { sessionStorage.setItem('chinese-roadmap', '1'); } catch { /* bỏ qua */ } };
+  function draw() {
+    const marks = plan.steps.map(isDone);
+    const cur = marks.indexOf(false);
+    const left = plan.steps.reduce((n, x, i) => n + (marks[i] ? 0 : x.min), 0);
+    const nDone = marks.filter(Boolean).length;
+    const current = plan.steps[cur];
+    el.replaceChildren(
+      h('div', { class: 'row between nowrap' }, h('h2', { class: 'rm-title' }, 'Lộ trình gợi ý'), h('span', { class: 'rm-left' }, cur < 0 ? icon('checkCircle') : icon('clock'), cur < 0 ? 'Đã xong' : `còn ${left} phút`)),
+      h('div', { class: 'rm-tracks', role: 'radiogroup', 'aria-label': 'Kiểu học' }, TRACKS.map((t) => h('button', {
+        class: ['rm-track', plan.track === t.id ? 'on' : ''], type: 'button', role: 'radio', 'aria-checked': String(plan.track === t.id),
+        onclick: async () => { await make(t.id, plan.minutes); draw(); },
+      }, h('span', { class: 'rm-tic' }, icon(t.icon)), h('span', {}, t.label)))),
+      h('div', { class: 'seg rm-mins', role: 'radiogroup', 'aria-label': 'Thời lượng' }, MINUTES.map((m) => h('button', {
+        class: ['seg-btn', plan.minutes === m ? 'on' : ''], type: 'button', role: 'radio', 'aria-checked': String(plan.minutes === m),
+        onclick: async () => { await make(plan.track, m); draw(); },
+      }, `${m} phút`))),
+      h('ol', { class: 'rm-steps' }, plan.steps.map((x, i) => h('li', { class: ['rm-step', marks[i] ? 'done' : i === cur ? 'now' : ''] },
+        h('a', { class: 'rm-link', href: x.href, onclick: go },
+          h('span', { class: 'rm-dot' }, icon(marks[i] ? 'check' : x.icon)),
+          h('span', { class: 'rm-info' }, h('strong', {}, x.label), h('small', {}, x.sub)),
+          h('span', { class: 'rm-min' }, `${x.min}′`)),
+        x.kind === 'skill' && !marks[i] ? h('button', { class: 'rm-swap', type: 'button', 'aria-label': `Đổi ${x.label} sang kỹ năng khác`, title: 'Đổi kỹ năng', onclick: async () => { plan = { ...plan, steps: swapSkill(plan.steps, x.id, ranked) }; await save(); draw(); } }, icon('refresh')) : null))),
+      current
+        ? h('a', { class: 'btn primary big block', href: current.href, onclick: go }, icon('play'), `${nDone ? 'Tiếp tục' : 'Bắt đầu'}: ${current.label}`)
+        : h('button', { class: 'btn primary big block', type: 'button', onclick: async () => { await make(plan.track, plan.minutes); draw(); } }, icon('plus'), 'Thêm một lượt'));
+  }
+  draw();
+  return el;
+}
 
 async function renderEmpty(root) {
   mount(root,
@@ -116,14 +153,6 @@ async function renderEmpty(root) {
       h('p', { class: 'muted small' }, 'Hãy kết nối mạng rồi tải lại trang.'),
       h('button', { class: 'btn primary big block', type: 'button', onclick: () => location.reload() }, 'Tải lại')),
   );
-}
-
-function planRow(ic, label, value, tone) {
-  return h('li', { class: ['plan-row', tone] }, h('span', { class: 'plan-ic' }, icon(ic)), h('span', { class: 'grow' }, label), h('strong', {}, value));
-}
-
-function miniStep(ic, label, value, done) {
-  return h('div', { class: ['mini-step', done ? 'done' : ''] }, h('span', { class: 'plan-ic' }, icon(done ? 'check' : ic)), h('span', {}, h('small', {}, label), h('strong', {}, value)));
 }
 
 /** 7 ngày của tuần hiện tại (T2 → CN): ngày đã học có lửa, hôm nay được viền. */

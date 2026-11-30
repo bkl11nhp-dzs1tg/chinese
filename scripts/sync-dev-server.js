@@ -8,7 +8,7 @@ import { createD1 } from '../worker/d1-node.js';
 const port = Number(process.env.PORT || 8787);
 const file = process.env.SYNC_DB || 'data/sync-dev.sqlite';
 if (file !== ':memory:') mkdirSync('data', { recursive: true });
-const env = { DB: createD1(file, ['worker/migrations/0001_init.sql', 'worker/migrations/0002_push.sql']), ALLOWED_ORIGINS: '*' };
+const env = { DB: createD1(file, ['worker/migrations/0001_init.sql', 'worker/migrations/0002_push.sql', 'worker/migrations/0003_google.sql']), ALLOWED_ORIGINS: '*', GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || '' };
 
 createServer(async (req, res) => {
   const chunks = [];

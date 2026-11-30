@@ -12,10 +12,12 @@ import { writeArea, sheetArea, PASS_INK } from './handwriting.js';
 import { strokeViewer } from '../../ui/strokes.js';
 import { charAnatomy } from '../../ui/char-anatomy.js';
 import { translateZhVi } from '../../core/translate.js';
+import { picture, scenePicture } from '../pictures/pictures.js';
+import { boxArea } from './boxes.js';
 
 const isHan = (s) => /\p{Script=Han}/u.test(s || '');
-const TYPE_LABEL = { choose: 'Chọn đáp án đúng', listen: 'Nghe và chọn', fill: 'Điền vào chỗ trống', match: 'Nối cặp', reorder: 'Sắp xếp thành câu', pinyin: 'Gõ pinyin', speak: 'Luyện nói', draw: 'Viết chữ', compose: 'Viết câu', study: 'Từ mới', sheet: 'Tập viết', missing: 'Điền chữ còn thiếu', freewrite: 'Đặt câu' };
-const DRAW_LABEL = { trace: 'Viết theo mẫu', meaning: 'Tự viết', pinyin: 'Tự viết', listen: 'Tự viết' };
+const TYPE_LABEL = { choose: 'Chọn đáp án đúng', listen: 'Nghe và chọn', fill: 'Điền vào chỗ trống', match: 'Nối cặp', reorder: 'Sắp xếp thành câu', pinyin: 'Gõ pinyin', speak: 'Luyện nói', draw: 'Viết chữ', compose: 'Viết câu', study: 'Từ mới', sheet: 'Tập viết', missing: 'Điền chữ còn thiếu', freewrite: 'Đặt câu', boxes: 'Luyện dịch' };
+const DRAW_LABEL = { picture: 'Nhìn hình viết chữ', trace: 'Viết theo mẫu', meaning: 'Tự viết', pinyin: 'Tự viết', listen: 'Tự viết' };
 const PAIR_COLORS = ['#e07b39', '#3a7bd5', '#2e9d63', '#9b59b6', '#d4a017', '#c0392b'];
 
 /** Gom bài tập luyện của một bài: bài tập câu của bài + câu tự sinh từ từ vựng. */
@@ -85,10 +87,12 @@ export function exerciseRunner({ shell, exercises, mode = 'practice', rate = 1, 
       mode === 'test' ? (isLast ? 'Nộp bài' : 'Tiếp') : 'Kiểm tra');
     shell.setFooter(checkBtn);
     shell.main.replaceChildren(
-      h('div', { class: 'q-type' }, ex._orig ? h('span', { class: 'retry-tag' }, icon('repeat'), 'Làm lại câu sai') : null, (ex.type === 'draw' && DRAW_LABEL[ex.mode]) || (ex.compose ? 'Ghép thành chữ' : null) || (ex.qa ? 'Hỏi đáp' : null) || TYPE_LABEL[ex.type] || '', ex.source === 'workbook' || String(ex.id).includes('-wb') ? h('span', { class: 'wb-tag' }, icon('lessons'), 'Sách bài tập') : null),
+      h('div', { class: 'q-type' }, ex._orig ? h('span', { class: 'retry-tag' }, icon('repeat'), 'Làm lại câu sai') : null, (ex.type === 'draw' && DRAW_LABEL[ex.mode]) || picLabel(ex) || (ex.compose ? 'Ghép thành chữ' : null) || (ex.qa ? 'Hỏi đáp' : null) || TYPE_LABEL[ex.type] || '', ex.source === 'workbook' || String(ex.id).includes('-wb') ? h('span', { class: 'wb-tag' }, icon('lessons'), 'Sách bài tập') : null),
       ex.qa && ex.type !== 'listen' ? qaBubble(ex, rate)
-        : (ex.type === 'draw' && ex.mode) || ex.type === 'sheet' || ex.compose ? null : ex.prompt && ex.type !== 'listen' ? h('div', { class: 'ex-prompt' }, renderPrompt(ex.prompt)) : h('div', { class: 'ex-prompt' }, ex.prompt || ''),
+        : (ex.type === 'draw' && ex.mode) || ex.type === 'sheet' || ex.compose ? null : ex.prompt && ex.type !== 'listen' ? h('div', { class: ['ex-prompt', ex.optionPics ? 'ex-word' : ''] }, renderPrompt(ex.prompt)) : ex.prompt ? h('div', { class: 'ex-prompt' }, ex.prompt) : null,
+      picBlock(ex),
       body);
+    if (ex.optionPics && ex.type === 'choose') setTimeout(() => speak(ex.speak, rate), 250);
     if (ex.qa && ex.type !== 'listen') setTimeout(() => speak(ex.speak, rate), 250);
     // Quay lại câu trước (làm lại, kết quả cũ bị thay) / Bỏ qua câu này (không tính điểm).
     const navRow = nav && !ex._orig ? h('div', { class: 'card-nav ex-nav' },
@@ -109,7 +113,7 @@ export function exerciseRunner({ shell, exercises, mode = 'practice', rate = 1, 
       if (ex.type === 'study') { i++; next(); return; } // thẻ xem từ: không chấm
       navRow?.remove();
       const ok = ex.type === 'pinyin' ? gradePinyin(response, ex.answer)
-        : ex.type === 'speak' || ex.type === 'draw' || ex.type === 'sheet' || ex.type === 'compose' || ex.type === 'freewrite' ? !!response.ok
+        : ex.type === 'speak' || ex.type === 'draw' || ex.type === 'sheet' || ex.type === 'compose' || ex.type === 'freewrite' || ex.type === 'boxes' ? !!response.ok
         : grade(ex.type === 'listen' ? { ...ex, type: 'choose' } : ex, response);
       const orig = ex._orig || ex;
       // Điểm và lịch ôn chỉ tính lần làm đầu; lần làm lại để sửa sai.
@@ -122,10 +126,12 @@ export function exerciseRunner({ shell, exercises, mode = 'practice', rate = 1, 
       progress(i, queue.length, 1); // trả lời xong: thanh chạy lên ngay
       body.querySelectorAll('button, input').forEach((b) => { b.disabled = true; });
       if (mode === 'test') { i++; next(); return; }
+      if (ex.type === 'boxes') speak(ex.answer, rate);
       const hinted = !!response?.hinted; // viết theo gợi ý: không phải sai, nhưng chưa tính là nhớ
       mark(hinted ? (response.score ?? 0) >= PASS_INK : ok);
       const answer = ex.type === 'speak' ? (response.transcript ? `Máy nghe được: ${response.transcript}` : ex.target) : answerText(ex);
-      const extra = ex.type === 'sheet' ? h('div', { class: 'score-line' }, `Viết đạt ${response.passed}/${response.reps} lần · trung bình ${Math.round(response.score * 100)}%`)
+      const extra = ex.type === 'boxes' ? h('div', { class: 'score-line' }, `Đúng ${response.passed}/${response.total} chữ${response.hints ? ` · ${response.hints} chữ xem gợi ý` : ''}`)
+        : ex.type === 'sheet' ? h('div', { class: 'score-line' }, `Viết đạt ${response.passed}/${response.reps} lần · trung bình ${Math.round(response.score * 100)}%`)
         : ex.type === 'freewrite' ? freewriteFeedback(ex, response) : ex.type === 'draw' || ex.type === 'compose' ? h('div', {}, h('div', { class: 'score-line' }, `Điểm: ${Math.round(response.score * 100)}%`, response.hinted ? ' · đã xem gợi ý' : response.guided ? ' · có tô theo mẫu' : ''),
         ex.type === 'draw' && !ok && !hinted ? h('div', { class: 'sheet-strokes' }, strokeViewer(ex.hanzi, { size: 84 })) : null) : null;
       shell.showSheet({
@@ -154,9 +160,9 @@ export function exerciseRunner({ shell, exercises, mode = 'practice', rate = 1, 
       // Lưới 2 cột chỉ cho đáp án chữ Hán ngắn; câu dài xếp mỗi đáp án một hàng.
       const hanOpts = ex.options.every((o) => isHan(o) && [...o].length <= 5);
       const opts = ex.options.map((o, k) => h('button', {
-        class: ['chip', isHan(o) ? 'han' : ''], type: 'button', dataset: { v: o },
-        onclick: () => { picked = o; opts.forEach((b) => b.classList.toggle('selected', b.dataset.v === o)); setReady(true); if (isHan(o)) speak(o, rate); },
-      }, o));
+        class: ['chip', ex.optionPics ? 'pic-opt' : isHan(o) ? 'han' : ''], type: 'button', dataset: { v: o }, 'aria-label': ex.optionPics ? 'Hình' : null,
+        onclick: () => { picked = o; opts.forEach((b) => b.classList.toggle('selected', b.dataset.v === o)); setReady(true); if (isHan(o) && !ex.optionPics) speak(o, rate); },
+      }, ex.optionPics ? picture(o) : o));
       if (ex.type === 'listen') {
         const play = () => speak(ex.speak, rate);
         body.append(
@@ -165,12 +171,13 @@ export function exerciseRunner({ shell, exercises, mode = 'practice', rate = 1, 
             h('button', { class: 'btn ghost', type: 'button', onclick: () => speak(ex.speak, 0.5) }, 'Nghe chậm')));
         setTimeout(play, 250);
       }
-      body.append(h('div', { class: ['options', hanOpts ? 'han-grid' : ''] }, opts));
+      body.append(h('div', { class: ['options', ex.optionPics ? 'pic-grid' : hanOpts ? 'han-grid' : ''] }, opts));
       getResponse = () => picked;
       mark = () => opts.forEach((b) => {
         b.classList.remove('selected');
         if (b.dataset.v === ex.answer) b.classList.add('correct');
         else if (b.dataset.v === picked) b.classList.add('wrong');
+        if (ex.optionPics) b.append(h('span', { class: 'pic-cap han', lang: 'zh-CN' }, b.dataset.v));
       });
       keyHandler = (e) => {
         const n = Number(e.key);
@@ -290,6 +297,7 @@ export function exerciseRunner({ shell, exercises, mode = 'practice', rate = 1, 
     } else if (ex.type === 'study') {
       // Thẻ xem từ mới: chữ, pinyin, nghĩa, nghe, thứ tự nét (không chấm điểm).
       body.append(h('div', { class: 'study-card' },
+        picture(ex.hanzi, { cls: 'pic-fc' }),
         h('div', { class: 'sc-word han', lang: 'zh-CN' }, ex.hanzi),
         h('div', { class: 'sc-py' }, ex.pinyin, h('button', { class: 'btn tinted icon-only', type: 'button', 'aria-label': 'Nghe', onclick: () => speak(ex.hanzi, rate) }, icon('speaker'))),
         h('div', { class: 'sc-vi' }, ex.meaning),
@@ -333,6 +341,7 @@ export function exerciseRunner({ shell, exercises, mode = 'practice', rate = 1, 
       const hint = m === 'meaning' ? ask('Nghĩa', h('div', { class: 'ask-main' }, ex.meaning))
         : m === 'pinyin' ? ask('Pinyin', h('div', { class: 'ask-main py' }, ex.pinyin))
         : m === 'listen' ? ask('Nghe', h('div', { class: 'ask-listen' }, h('button', { class: 'btn primary listen-btn', type: 'button', 'aria-label': 'Nghe lại', onclick: () => speak(ex.hanzi, rate) }, icon('speaker')), h('button', { class: 'btn ghost', type: 'button', onclick: () => speak(ex.hanzi, 0.5) }, 'Nghe chậm')))
+        : m === 'picture' ? ask('Hình', picture(ex.pic, { cls: 'pic-big' }))
         : m === 'trace' ? ask('Viết theo mẫu', h('div', { class: 'ask-main py' }, ex.pinyin, sayBtn), h('div', { class: 'ask-sub' }, ex.meaning))
         : h('div', { class: 'hw-hint' }, h('span', { class: 'hw-py' }, ex.pinyin), sayBtn);
       if (m === 'listen') setTimeout(() => speak(ex.hanzi, rate), 300);
@@ -357,6 +366,16 @@ export function exerciseRunner({ shell, exercises, mode = 'practice', rate = 1, 
         return { text, used, long, ok: used && long, score: used && long ? 1 : used ? 0.5 : 0 };
       };
       setTimeout(() => input.focus(), 50);
+    } else if (ex.type === 'boxes') {
+      const area = boxArea(ex.answer, { onChange: setReady });
+      if (ex.grammar) {
+        body.append(h('details', { class: 'bx-grammar' },
+          h('summary', {}, icon('sparkle'), h('span', { class: 'grow' }, ex.grammar.title), icon('chevron')),
+          ex.grammar.note ? h('p', {}, ex.grammar.note) : null));
+      }
+      body.append(area.el);
+      getResponse = () => area.result();
+      mark = () => area.showAnswer(area.result());
     } else if (ex.type === 'compose') {
       // Viết câu: đọc nghĩa tiếng Việt, tự gõ câu tiếng Trung (bàn phím chữ Hán / viết tay của điện thoại), máy chấm theo từng chữ.
       const input = h('textarea', { class: 'compose-input han', lang: 'zh-CN', rows: 2, autocomplete: 'off', spellcheck: false, 'aria-label': 'Câu tiếng Trung' });
@@ -383,14 +402,17 @@ export function exerciseRunner({ shell, exercises, mode = 'practice', rate = 1, 
     } else if (ex.type === 'speak') {
       const Rec = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
       let result = null;
-      const heard = h('div', { class: 'heard muted', 'aria-live': 'polite' }, Rec ? 'Bấm micro rồi đọc to.' : 'Trình duyệt không nhận dạng giọng nói: hãy đọc to rồi tự đánh giá.');
+      const reveal = () => body.querySelectorAll('.st-hidden').forEach((x) => x.classList.remove('st-hidden'));
+      if (ex.hideTarget) mark = reveal;
+      const heard = h('div', { class: 'heard muted', 'aria-live': 'polite' }, Rec ? '' : 'Trình duyệt không nhận dạng giọng nói: hãy đọc to rồi tự đánh giá.');
       const micBtn = h('button', { class: 'btn primary mic-btn', type: 'button', 'aria-label': 'Bắt đầu nói' }, icon('mic'));
       body.append(
-        h('div', { class: 'big-han speak-target' },
+        h('div', { class: ['big-han', 'speak-target', ex.hideTarget ? 'st-hidden' : ''] },
           h('span', { class: 'han', lang: 'zh-CN' }, ex.target),
           h('button', { class: 'btn tinted icon-only', type: 'button', 'aria-label': 'Nghe mẫu', onclick: () => speak(ex.target, rate) }, icon('speaker'))),
-        ex.pinyin ? h('div', { class: 'center', style: { color: 'var(--accent-ink)', fontWeight: 700 } }, ex.pinyin) : null,
-        ex.meaning ? h('div', { class: 'center muted' }, ex.meaning) : null,
+        ex.pinyin ? h('div', { class: ['center', ex.hideTarget ? 'st-hidden' : ''], style: { color: 'var(--accent-ink)', fontWeight: 700 } }, ex.pinyin) : null,
+        ex.meaning ? h('div', { class: ['center', 'muted', ex.hideTarget ? 'st-hidden' : ''] }, ex.meaning) : null,
+        ex.hideTarget ? h('div', { class: 'center' }, h('button', { class: 'chip opt', type: 'button', onclick: (e) => { reveal(); e.currentTarget.remove(); } }, icon('eye'), 'Đáp án')) : null,
         Rec ? h('div', { class: 'center', style: { marginTop: '20px' } }, micBtn) : null,
         heard,
         h('div', { class: 'row nowrap self-grade' },
@@ -423,6 +445,22 @@ export function exerciseRunner({ shell, exercises, mode = 'practice', rate = 1, 
 
   next();
   return { destroy: () => window.removeEventListener('keydown', onKey) };
+}
+
+/** Nhãn cho các câu có hình. */
+function picLabel(ex) {
+  if (ex.scene) return 'Câu hợp với tranh';
+  if (ex.pics) return 'Nhìn hình ghép câu';
+  if (ex.optionPics) return ex.type === 'listen' ? 'Nghe và chọn hình' : 'Chọn hình đúng';
+  if (!ex.pic) return null;
+  return { choose: 'Nhìn hình chọn chữ', draw: 'Nhìn hình viết chữ', speak: 'Nhìn hình và nói', freewrite: 'Nhìn hình đặt câu' }[ex.type] || null;
+}
+
+function picBlock(ex) {
+  if (ex.scene) return h('div', { class: 'pic-stage scene' }, scenePicture(ex.scene));
+  if (ex.pics) return h('div', { class: 'pic-stage strip' }, ex.pics.map((w) => picture(w)));
+  if (ex.pic && ex.type !== 'draw') return h('div', { class: 'pic-stage' }, picture(ex.pic, { cls: 'pic-big' }));
+  return null;
 }
 
 const PRAISE = ['Chính xác!', 'Tuyệt!', 'Giỏi lắm!', 'Đúng rồi!', '很好！'];

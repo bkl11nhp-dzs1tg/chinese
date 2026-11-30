@@ -2,7 +2,8 @@
 
 import { h, mount, toast, confirmDialog } from '../../ui/dom.js';
 import { icon, artOr } from '../../ui/icons.js';
-import { loadAccount, signIn, signOut, deleteAccount, syncNow, syncUrl } from '../../sync.js';
+import { loadAccount, signIn, signInGoogle, linkGoogle, accountInfo, signOut, deleteAccount, syncNow, syncUrl } from '../../sync.js';
+import { googleButton } from './google.js';
 
 const LAST_USER = 'chinese-last-username';
 const USER_RX = /^[a-z0-9._@+-]{3,64}$/;
@@ -109,13 +110,7 @@ export function authCard(ctx, { register: startRegister = false } = {}) {
       await signIn({ url: syncUrl(), username, password: passIn.value, register });
       try { localStorage.setItem(LAST_USER, username); } catch { /* bỏ qua */ }
       submitBtn.replaceChildren(h('span', { class: 'spinner', 'aria-hidden': 'true' }), 'Đang đồng bộ…');
-      const r = await syncNow(ctx.repo);
-      await ctx.refreshSettings();
-      toast(register ? 'Đã tạo tài khoản' : r.pulled ? `Đã tải ${r.pulled} bản ghi từ máy khác` : 'Đã đăng nhập');
-      window.dispatchEvent(new Event('sync:changed'));
-      await ctx.repo.saveSettings({ onboarded: true });
-      await ctx.refreshSettings();
-      ctx.navigate('today');
+      await afterSignIn(register ? 'Đã tạo tài khoản' : null);
     } catch (err) {
       showErr(err.message, err.status);
     } finally {
@@ -127,6 +122,22 @@ export function authCard(ctx, { register: startRegister = false } = {}) {
   } },
   title, tabs, fUser.wrap, fPass.wrap, fPass2.wrap, formErr, submitBtn);
 
+  async function afterSignIn(msg) {
+    const r = await syncNow(ctx.repo);
+    await ctx.refreshSettings();
+    toast(msg || (r.pulled ? `Đã tải ${r.pulled} bản ghi từ máy khác` : 'Đã đăng nhập'));
+    window.dispatchEvent(new Event('sync:changed'));
+    await ctx.repo.saveSettings({ onboarded: true });
+    await ctx.refreshSettings();
+    ctx.navigate('today');
+  }
+  const gBtn = googleButton(async (credential) => {
+    if (busy) return;
+    busy = true;
+    formErr.classList.remove('on');
+    try { await signInGoogle({ url: syncUrl(), credential }); await afterSignIn(null); } catch (err) { showErr(err.message); } finally { busy = false; }
+  });
+
   function showErr(msg, status) {
     formErr.replaceChildren(icon('info'), h('span', {}, msg));
     formErr.classList.add('on');
@@ -137,7 +148,8 @@ export function authCard(ctx, { register: startRegister = false } = {}) {
   setMode(register);
   return h('section', { class: 'auth-card', id: 'auth' },
     h('img', { class: 'auth-cloud', src: './art/deco/cloud.webp', alt: '', 'aria-hidden': 'true' }),
-    form);
+    form,
+    gBtn ? h('div', { class: 'g-wrap' }, h('div', { class: 'auth-or' }, 'hoặc'), gBtn) : null);
 }
 
 function renderSignedIn(root, ctx, acct) {
@@ -183,6 +195,25 @@ function renderSignedIn(root, ctx, acct) {
       try { await deleteAccount(ctx.repo, pass.value); toast('Đã xóa tài khoản'); window.dispatchEvent(new Event('sync:changed')); ctx.navigate(`account?r=${Date.now()}`); } catch (e) { toast(e.message); }
     } }, 'Xóa vĩnh viễn'));
 
+  // Google: liên kết (nếu chưa), và xác nhận xóa bằng Google cho tài khoản không có mật khẩu.
+  const linkSlot = h('div', { class: 'acct-google' });
+  const dangerSlot = danger.querySelector('button');
+  accountInfo().then((u) => {
+    if (!u) return;
+    if (!u.google) {
+      const b = googleButton(async (credential) => {
+        try { await linkGoogle(credential); linkSlot.replaceChildren(); toast('Đã liên kết Google'); } catch (e) { toast(e.message); }
+      }, { text: 'signin_with' });
+      if (b) linkSlot.append(h('div', { class: 'g-wrap' }, b));
+    } else if (!u.password) {
+      const b = googleButton(async (credential) => {
+        if (!(await confirmDialog({ title: 'Xóa tài khoản?', body: 'Không thể hoàn tác.', ok: 'Xóa vĩnh viễn', danger: true }))) return;
+        try { await deleteAccount(ctx.repo, { credential }); toast('Đã xóa tài khoản'); window.dispatchEvent(new Event('sync:changed')); ctx.navigate(`account?r=${Date.now()}`); } catch (e) { toast(e.message); }
+      });
+      if (b) dangerSlot.replaceWith(h('div', { class: 'g-wrap' }, b));
+    }
+  }).catch(() => {});
+
   // Một thẻ duy nhất ở giữa: ảnh bìa → avatar + tên → trạng thái đồng bộ → nút → xóa tài khoản (gập).
   mount(root,
     h('div', { class: 'large-title' }, h('h1', {}, 'Tài khoản')),
@@ -196,6 +227,7 @@ function renderSignedIn(root, ctx, acct) {
           h('div', { class: 'sb-row' }, icon('cloudCheck'), h('span', { class: 'grow' }, 'Lần đồng bộ gần nhất'), h('b', {}, when)),
           result),
         h('div', { class: 'acct-actions' }, syncBtn, logoutBtn),
+        linkSlot,
         danger)));
   return () => { clearInterval(tick); window.removeEventListener('sync:changed', onSync); };
 }

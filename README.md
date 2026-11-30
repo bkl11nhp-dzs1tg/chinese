@@ -1,6 +1,6 @@
 # Tự học tiếng Trung
 
-App tự học tiếng Trung chạy trên trình duyệt (PWA, ưu tiên điện thoại), dùng nội dung do bạn tự nạp. Đặc tả: [../CHINESE_STUDY_FEATURE.md](../CHINESE_STUDY_FEATURE.md). Quyết định kỹ thuật: [DECISIONS.md](./DECISIONS.md).
+App tự học tiếng Trung chạy trên trình duyệt (PWA, ưu tiên điện thoại), dùng nội dung do bạn tự nạp. Đặc tả: [../CHINESE_STUDY_FEATURE.md](../CHINESE_STUDY_FEATURE.md). Quyết định kỹ thuật: [DECISIONS.md](./DECISIONS.md). Cách app tính giờ, điểm, lịch ôn, lộ trình: [docs/CO_CHE_APP.md](./docs/CO_CHE_APP.md). Đăng nhập Google và Google Play: [docs/GOOGLE_PLAY.md](./docs/GOOGLE_PLAY.md).
 
 ## Chạy
 

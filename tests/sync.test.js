@@ -18,7 +18,7 @@ const device = async () => createRepo(await openDb({ name: `dev-${n++}` }));
 const as = async (acct, fn) => { store.set('chinese-study-account', JSON.stringify(acct)); const r = await fn(); return [r, JSON.parse(store.get('chinese-study-account') || 'null')]; };
 
 beforeEach(() => {
-  env = { DB: createD1(':memory:', ['worker/migrations/0001_init.sql', 'worker/migrations/0002_push.sql']), ALLOWED_ORIGINS: '*' };
+  env = { DB: createD1(':memory:', ['worker/migrations/0001_init.sql', 'worker/migrations/0002_push.sql', 'worker/migrations/0003_google.sql']), ALLOWED_ORIGINS: '*' };
   store.clear();
 });
 

@@ -55,6 +55,32 @@ export async function signIn({ url, username, password, register = false, fetchI
   return acct;
 }
 
+/** Mã OAuth (Web) của Google, lấy lúc build. Trống = không hiện nút Google. */
+export const googleClientId = () => ENV.VITE_GOOGLE_CLIENT_ID || '';
+
+/** Đăng nhập bằng ID token của Google (chưa có tài khoản thì tạo). */
+export async function signInGoogle({ url, credential, fetchImpl }) {
+  if (!cleanUrl(url)) throw new Error('Đồng bộ đang tạm tắt, thử lại sau.');
+  const r = await api(url, '/api/google', { method: 'POST', body: { credential }, fetchImpl });
+  const acct = { url: cleanUrl(url), token: r.token, username: r.user.username, cursor: 0, last_sync_at: null };
+  saveAccount(acct);
+  return acct;
+}
+
+/** Gắn tài khoản Google vào tài khoản đang đăng nhập. */
+export async function linkGoogle(credential, { fetchImpl } = {}) {
+  const a = loadAccount();
+  if (!a) throw new Error('Chưa đăng nhập.');
+  return api(a.url, '/api/google', { method: 'POST', body: { credential }, token: a.token, fetchImpl });
+}
+
+/** Thông tin tài khoản trên máy chủ: { username, google, password }. */
+export async function accountInfo({ fetchImpl } = {}) {
+  const a = loadAccount();
+  if (!a) return null;
+  return (await api(a.url, '/api/me', { token: a.token, fetchImpl })).user;
+}
+
 /** Đăng xuất: xóa phiên ở server (nếu được) và quên siêu dữ liệu đồng bộ của máy này. Dữ liệu học vẫn giữ trên máy. */
 export async function signOut(repo, { fetchImpl } = {}) {
   const a = loadAccount();
@@ -63,10 +89,11 @@ export async function signOut(repo, { fetchImpl } = {}) {
   if (repo) for (const s of Object.keys(SYNC_STORES)) await repo.delete('sync_meta', s).catch(() => {});
 }
 
-export async function deleteAccount(repo, password, { fetchImpl } = {}) {
+/** proof: mật khẩu (chuỗi) hoặc { credential } của Google. */
+export async function deleteAccount(repo, proof, { fetchImpl } = {}) {
   const a = loadAccount();
   if (!a) throw new Error('Chưa đăng nhập.');
-  await api(a.url, '/api/account/delete', { method: 'POST', body: { password }, token: a.token, fetchImpl });
+  await api(a.url, '/api/account/delete', { method: 'POST', body: typeof proof === 'string' ? { password: proof } : proof, token: a.token, fetchImpl });
   await signOut(repo, { fetchImpl });
 }
 

@@ -10,6 +10,9 @@ import { cardStatus } from '../../core/srs.js';
 import { segmented } from '../reading/reading.js';
 import { lessonAudioSrc } from '../../content.js';
 import { qaPairs } from '../../core/practice.js';
+import { picture, loadPictures } from '../pictures/pictures.js';
+import { pictureCount } from '../../core/pictures.js';
+import { translateSentences } from '../../core/translate-set.js';
 
 const STATUS_LABEL = { todo: 'Chưa học', doing: 'Đang học', done: 'Hoàn thành' };
 const statusBadge = (st) => h('span', { class: ['badge', st === 'done' ? 'done' : st === 'doing' ? 'doing' : 'new'] }, STATUS_LABEL[st]);
@@ -17,6 +20,7 @@ const statusBadge = (st) => h('span', { class: ['badge', st === 'done' ? 'done' 
 export const lessonArt = (id) => `./lessons/${encodeURIComponent(id)}.webp`;
 
 export async function renderList(root, ctx, { query = {} } = {}) {
+  try { sessionStorage.removeItem('chinese-roadmap'); } catch { /* bỏ qua */ }
   const data = await ctx.loadAll();
   if (!data.lessons.length) {
     mount(root, h('div', { class: 'large-title' }, h('h1', {}, 'Bài học')), h('p', { class: 'notice' }, 'Chưa có nội dung bài học.'));
@@ -67,6 +71,9 @@ export async function renderList(root, ctx, { query = {} } = {}) {
   requestAnimationFrame(() => listEl.querySelector('.current')?.scrollIntoView({ block: 'center' }));
 }
 
+/** Đang đi theo lộ trình trong ngày (mở từ màn Hôm nay). */
+const fromRoadmap = () => { try { return sessionStorage.getItem('chinese-roadmap') === '1'; } catch { return false; } };
+
 export async function renderLesson(root, ctx, { params }) {
   const data = await ctx.loadAll();
   const lesson = data.lessons.find((l) => l.id === params.id);
@@ -89,12 +96,20 @@ export async function renderLesson(root, ctx, { params }) {
   const marks = await ctx.repo.wordMarks();
   const testPassed = st.test_best != null && st.test_best >= threshold;
   const qaCount = qaPairs(lesson.texts, lesson.id).length;
+  const picCount = pictureCount((await loadPictures())?.words, cards);
+  const trCount = translateSentences([lesson], data.exercisesByLesson).length;
+  // Bước kỹ năng gắn với bài (nhìn hình, luyện dịch).
+  const skillRow = (key, iconName, title, info) => {
+    const best = progress?.[`${key}_best`];
+    return stepRow({ iconName, title, meta: best != null ? `Tốt nhất ${Math.round(best * 100)}% · ${info}` : info, done: best != null && best >= threshold, href: `#/practice/${key}?scope=${encodeURIComponent(lesson.id)}&from=${encodeURIComponent(lesson.id)}` });
+  };
+  let stepNo = 0;
 
-  const stepRow = ({ n, iconName, title, meta, done, href, onclick }) => h(href ? 'a' : 'button', {
+  const stepRow = ({ iconName, title, meta, done, href, onclick }) => h(href ? 'a' : 'button', {
     class: 'row-link', href, type: href ? null : 'button', onclick,
   },
   h('span', { class: ['icon-box', done ? 'done' : ''] }, done ? icon('check') : icon(iconName)),
-  h('span', { class: 'grow' }, h('div', { class: 'title' }, `${n}. ${title}`), h('div', { class: 'meta' }, meta)),
+  h('span', { class: 'grow' }, h('div', { class: 'title' }, `${++stepNo}. ${title}`), h('div', { class: 'meta' }, meta)),
   icon('chevron'));
 
   const startLearning = async () => {
@@ -111,7 +126,7 @@ export async function renderLesson(root, ctx, { params }) {
       : h('a', { class: 'btn primary big block', href: step.href }, step.label);
 
   mount(root, h('div', { class: 'lesson-page' }, h('div', { class: 'lp-aside' },
-    h('p', { style: { margin: 0 } }, h('a', { class: 'btn ghost', href: '#/lessons', style: { paddingLeft: 0 } }, icon('back'), 'Lộ trình')),
+    h('p', { style: { margin: 0 } }, h('a', { class: 'btn ghost', href: fromRoadmap() ? '#/today' : '#/lessons', style: { paddingLeft: 0 } }, icon('back'), fromRoadmap() ? 'Lộ trình hôm nay' : 'Danh sách bài')),
     h('div', { class: 'hero px-box center lesson-hero' },
       h('div', { class: 'art' }, h('img', { src: lessonArt(lesson.id), alt: '', onerror: (e) => e.target.parentNode.remove() })),
       h('div', { class: 'q-type' }, `${lesson.book} · Bài ${lesson.unit ?? ''}`),
@@ -125,15 +140,17 @@ export async function renderLesson(root, ctx, { params }) {
 
     h('div', { class: 'section-title' }, 'Các bước'),
     h('div', { class: 'group' },
-      stepRow({ n: 1, iconName: 'cards', title: allLearned ? 'Học từ mới · Xem lại' : 'Học từ mới', meta: allLearned ? `Đã học ${st.total} từ · ôn lại cả bài` : `${st.learned}/${st.total} từ đã học`, done: allLearned, onclick: startLearning }),
-      stepRow({ n: 2, iconName: 'pencil', title: 'Luyện nhớ & viết', meta: st.recall_best != null ? `Nhớ đúng ${Math.round(st.recall_best * 100)}% · xem nét, viết theo mẫu, tự viết, nghe viết` : 'Xem thứ tự nét, viết theo mẫu, ẩn mẫu tự viết, nghe rồi viết', done: st.recall_best != null && st.recall_best >= 0.7, href: `#/recall/${encodeURIComponent(lesson.id)}` }),
+      stepRow({ iconName: 'cards', title: allLearned ? 'Học từ mới · Xem lại' : 'Học từ mới', meta: allLearned ? `Đã học ${st.total} từ · ôn lại cả bài` : `${st.learned}/${st.total} từ đã học`, done: allLearned, onclick: startLearning }),
+      picCount >= 4 ? skillRow('picture', 'image', 'Học với hình ảnh', `${picCount} từ có hình`) : null,
+      stepRow({ iconName: 'pencil', title: 'Luyện nhớ & viết', meta: st.recall_best != null ? `Nhớ đúng ${Math.round(st.recall_best * 100)}% · xem nét, viết theo mẫu, tự viết, nghe viết` : 'Xem thứ tự nét, viết theo mẫu, ẩn mẫu tự viết, nghe rồi viết', done: st.recall_best != null && st.recall_best >= 0.7, href: `#/recall/${encodeURIComponent(lesson.id)}` }),
       textCount
-        ? stepRow({ n: 3, iconName: 'lessons', title: 'Bài khóa', meta: `${textCount} câu · bấm từ để tra, nghe từng câu${readProg?.finished ? ' · đã đọc xong' : ''}`, done: !!readProg?.finished, href: `#/read/${encodeURIComponent(`lesson:${lesson.id}`)}` })
-        : stepRow({ n: 3, iconName: 'lessons', title: 'Bài khóa', meta: 'Bài này chưa có bài khóa', href: `#/lesson/${encodeURIComponent(lesson.id)}` }),
-      stepRow({ n: 4, iconName: 'chat', title: 'Hỏi đáp', meta: [progress?.qa_best != null ? `Tốt nhất ${Math.round(progress.qa_best * 100)}% · ${progress.qa_attempts || 0} lần` : null, qaCount ? `${qaCount} câu hỏi trong bài khóa` : null, progress?.qa_best == null ? 'hỏi đáp với từ của bài' : null].filter(Boolean).join(' · '), done: progress?.qa_best != null && progress.qa_best >= threshold, href: `#/practice/qa?scope=${encodeURIComponent(lesson.id)}&from=${encodeURIComponent(lesson.id)}` }),
-      stepRow({ n: 5, iconName: 'sparkle', title: 'Ngữ pháp', meta: gpTotal ? `${gpDone.size}/${gpTotal} điểm đã hiểu` : 'Bài này không có điểm ngữ pháp', done: gpTotal > 0 && gpDone.size >= gpTotal, onclick: () => root.querySelector('#grammar')?.scrollIntoView({ behavior: 'smooth' }) }),
-      stepRow({ n: 6, iconName: 'target', title: 'Luyện tập', meta: [st.best_score != null ? `Tốt nhất ${Math.round(st.best_score * 100)}%` : 'Trắc nghiệm, ghép cặp, sắp xếp câu', wbCount ? `${wbCount} câu sách bài tập` : null].filter(Boolean).join(' · '), done: st.best_score != null && st.best_score >= threshold, href: `#/exercise/${encodeURIComponent(lesson.id)}` }),
-      stepRow({ n: 7, iconName: 'trophy', title: 'Kiểm tra cuối bài', meta: st.test_best != null ? `Tốt nhất ${Math.round(st.test_best * 100)}% · ${progress?.test_attempts || 0} lần · đạt từ ${Math.round(threshold * 100)}%` : `Từ vựng + bài khóa · đạt từ ${Math.round(threshold * 100)}% để hoàn thành bài`, done: testPassed, href: `#/test/${encodeURIComponent(lesson.id)}` })),
+        ? stepRow({ iconName: 'lessons', title: 'Bài khóa', meta: `${textCount} câu · bấm từ để tra, nghe từng câu${readProg?.finished ? ' · đã đọc xong' : ''}`, done: !!readProg?.finished, href: `#/read/${encodeURIComponent(`lesson:${lesson.id}`)}` })
+        : stepRow({ iconName: 'lessons', title: 'Bài khóa', meta: 'Bài này chưa có bài khóa', href: `#/lesson/${encodeURIComponent(lesson.id)}` }),
+      stepRow({ iconName: 'chat', title: 'Hỏi đáp', meta: [progress?.qa_best != null ? `Tốt nhất ${Math.round(progress.qa_best * 100)}% · ${progress.qa_attempts || 0} lần` : null, qaCount ? `${qaCount} câu hỏi trong bài khóa` : null, progress?.qa_best == null ? 'hỏi đáp với từ của bài' : null].filter(Boolean).join(' · '), done: progress?.qa_best != null && progress.qa_best >= threshold, href: `#/practice/qa?scope=${encodeURIComponent(lesson.id)}&from=${encodeURIComponent(lesson.id)}` }),
+      stepRow({ iconName: 'sparkle', title: 'Ngữ pháp', meta: gpTotal ? `${gpDone.size}/${gpTotal} điểm đã hiểu` : 'Bài này không có điểm ngữ pháp', done: gpTotal > 0 && gpDone.size >= gpTotal, onclick: () => root.querySelector('#grammar')?.scrollIntoView({ behavior: 'smooth' }) }),
+      trCount >= 2 ? skillRow('translate', 'grid', 'Luyện dịch', `${trCount} câu Việt – Trung`) : null,
+      stepRow({ iconName: 'target', title: 'Luyện tập', meta: [st.best_score != null ? `Tốt nhất ${Math.round(st.best_score * 100)}%` : 'Trắc nghiệm, ghép cặp, sắp xếp câu', wbCount ? `${wbCount} câu sách bài tập` : null].filter(Boolean).join(' · '), done: st.best_score != null && st.best_score >= threshold, href: `#/exercise/${encodeURIComponent(lesson.id)}` }),
+      stepRow({ iconName: 'trophy', title: 'Kiểm tra cuối bài', meta: st.test_best != null ? `Tốt nhất ${Math.round(st.test_best * 100)}% · ${progress?.test_attempts || 0} lần · đạt từ ${Math.round(threshold * 100)}%` : `Từ vựng + bài khóa · đạt từ ${Math.round(threshold * 100)}% để hoàn thành bài`, done: testPassed, href: `#/test/${encodeURIComponent(lesson.id)}` })),
     audioUrl
       ? [h('div', { class: 'section-title' }, 'Nghe bài (MP3 của sách)'),
         audioPlayer(audioUrl, `${lesson.book} · Bài ${lesson.unit ?? ''}`)]
@@ -144,6 +161,7 @@ export async function renderLesson(root, ctx, { params }) {
       const s = cardStatus(data.statesById.get(c.id));
       const weak = marks.get(c.hanzi) === 'weak';
       return h('li', {}, h('div', { class: ['item', weak ? 'vocab-weak' : ''] },
+        h('span', { class: 'vocab-pic' }, picture(c.hanzi)),
         h('span', { class: 'han', lang: 'zh-CN', style: { fontSize: '28px', minWidth: '2.4em' } }, c.hanzi),
         h('span', { style: { flex: 1, minWidth: 0 } },
           h('div', { style: { color: 'var(--accent-ink)', fontWeight: 700 } }, c.pinyin),

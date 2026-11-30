@@ -6,16 +6,10 @@ import { icon } from '../../ui/icons.js';
 import { dayKey, dailySeries, timeTotals, streak, cardStatusCounts, weeklyAccuracy, accuracyByActivity, formatDuration, startOfDay, addDays } from '../../core/stats.js';
 import { scoreRing } from '../exercises/result-view.js';
 
-const ACTIVITY = {
-  review: 'Ôn thẻ', new: 'Thẻ mới', relearn: 'Ôn lại trong buổi', exercise: 'Bài tập', test: 'Kiểm tra', game: 'Trò chơi', practice: 'Luyện kỹ năng', qa: 'Hỏi đáp',
-  'practice-listen': 'Nghe', 'practice-speak': 'Nói', 'practice-reading': 'Đọc hiểu', 'practice-vocab': 'Từ vựng', 'practice-tones': 'Thanh điệu',
-  'practice-typing': 'Gõ pinyin', 'practice-sentence': 'Ghép câu', 'practice-compose': 'Viết câu', 'practice-parts': 'Cấu tạo chữ',
-  'recall-copy': 'Tập viết', 'recall-write': 'Tự viết', 'recall-listen': 'Nghe viết', 'recall-pinyin': 'Viết từ pinyin', 'recall-missing': 'Điền chữ thiếu',
-  'recall-review': 'Nhớ từ cũ', 'recall-compose': 'Cấu tạo chữ', 'recall-sentence': 'Đặt câu',
-};
 const MEM_SKILLS = [
   ['Nhận mặt chữ (thẻ)', ['review', 'new', 'relearn'], 'cards', '#/session'],
   ['Từ vựng & thanh điệu', ['practice-vocab', 'practice-tones', 'practice-typing', 'practice'], 'tone', '#/practice/vocab'],
+  ['Học với hình ảnh', ['practice-picture'], 'image', '#/practice/picture'],
   ['Tập viết theo mẫu', ['recall-copy'], 'pencil', '@recall'],
   ['Tự viết từ nghĩa', ['recall-write'], 'pencil', '#/practice/write'],
   ['Viết từ pinyin', ['recall-pinyin', 'recall-missing'], 'keyboard', '#/practice/write'],
@@ -26,6 +20,7 @@ const MEM_SKILLS = [
   ['Nói', ['practice-speak'], 'mic', '#/practice/speak'],
   ['Đọc hiểu & ghép câu', ['practice-reading', 'practice-sentence'], 'eye', '#/practice/reading'],
   ['Hỏi đáp', ['qa'], 'chat', '#/practice/qa'],
+  ['Luyện dịch', ['practice-translate'], 'grid', '#/practice/translate'],
   ['Đặt câu & viết câu', ['recall-sentence', 'practice-compose'], 'lessons', '#/practice/compose'],
   ['Bài tập & kiểm tra', ['exercise', 'test'], 'clipboard', '@exercise'],
   ['Trò chơi', ['game'], 'game', '#/games'],
@@ -74,7 +69,6 @@ export async function render(root, ctx) {
       'aria-label': future ? undefined : `${dm(k)}: ${m} phút, ${n} lượt ôn`,
     }, String(new Date(t).getDate())));
   }
-  const thisWeek = cells.slice(28).map((c, i) => h('span', { class: ['wk-dot', /l[1-4]/.test(c.className) ? 'on' : '', i === dow ? 'today' : ''] }, WD[i]));
 
   const goalFrac = Math.min(1, totals.today / (s.session_minutes * 60000));
   const ring = scoreRing(goalFrac, { size: 120, stroke: 12, passed: goalFrac >= 1 ? true : null });
@@ -94,19 +88,12 @@ export async function render(root, ctx) {
           ring,
           h('div', { style: { flex: 1 } },
             h('div', { class: 'q-type' }, 'Hôm nay'),
-            h('div', { style: { fontSize: '22px', fontWeight: 800 } }, `${minutes(totals.today)} / ${s.session_minutes} phút`),
+            h('div', { style: { fontSize: '22px', fontWeight: 800 } }, totals.today >= s.session_minutes * 60000 ? 'Đạt mục tiêu' : `Còn ${Math.max(1, s.session_minutes - minutes(totals.today))} phút`),
             h('div', { class: 'streak-line' }, icon('flame'), st ? `Chuỗi ${st} ngày` : 'Bắt đầu chuỗi ngày học'))),
-        h('div', { class: 'wk-row', 'aria-label': 'Các ngày đã học trong tuần này' }, thisWeek)),
+        ),
         h('div', { class: 'grid stats-tiles' },
-          tile(formatDuration(totals.week), '7 ngày qua', 'clock'),
           tile(formatDuration(totals.all), 'tổng thời gian', 'target'),
-          tile(`${lessonsDone}/${data.lessons.length}`, 'bài hoàn thành', 'trophy', '#/lessons?f=done'),
-          tile(String(learnedTotal), 'từ đã học', 'cards', '#/cards'))),
-      h('section', { class: 'card px-box' },
-        h('div', { class: 'row between' }, h('h2', { style: { margin: 0 } }, 'Lịch học 5 tuần'), legend()),
-        h('div', { class: 'hm-head' }, WD.map((d) => h('span', {}, d))),
-        h('div', { class: 'heatmap' }, cells))),
-    h('div', { class: 'stats-layout' },
+          tile(`${lessonsDone}/${data.lessons.length}`, 'bài hoàn thành', 'trophy', '#/lessons?f=done')),
       // 1. Phút học 7 ngày gần nhất: cột HTML, số phút trên đầu cột, thứ ở dưới.
       (() => {
         const last7 = series.slice(-7);
@@ -125,7 +112,11 @@ export async function render(root, ctx) {
                 h('span', { class: 'dc-bar', style: { height: `${Math.max(mins[i] ? 6 : 3, (mins[i] / max) * 100)}%` } }),
                 h('span', { class: 'dc-day' }, today ? 'Nay' : WD[(date.getDay() + 6) % 7]));
             })));
-      })(),
+      })()),
+      h('div', { class: 'stats-left' }, h('section', { class: 'card px-box' },
+        h('div', { class: 'row between' }, h('h2', { style: { margin: 0 } }, 'Lịch học 5 tuần'), legend()),
+        h('div', { class: 'hm-head' }, WD.map((d) => h('span', {}, d))),
+        h('div', { class: 'heatmap' }, cells)),
       // 2. Từ vựng: thanh tỉ lệ dày + 3 ô số.
       h('section', { class: 'card px-box st-card' },
         h('div', { class: 'st-head' }, h('h2', {}, 'Từ vựng'), h('span', { class: 'st-sum' }, h('b', {}, String(learnedTotal)), `/${data.cards.length} đã học`)),
@@ -134,16 +125,14 @@ export async function render(root, ctx) {
         h('div', { class: 'vocab-stats' },
           [['sb-mastered', 'Đã thuộc', counts.mastered, 'mastered'], ['sb-learning', 'Đang học', counts.learning, 'learning'], ['sb-new', 'Chưa học', counts.new, 'new']]
             .map(([cls, label, n, k]) => h('a', { class: 'vs-item', href: `#/cards?s=${k}` }, h('i', { class: cls }), h('b', {}, String(n)), h('small', {}, label)))),
-        h('a', { class: 'btn tinted block', href: '#/cards' }, icon('cards'), 'Xem thẻ')),
-    ),
+        h('a', { class: 'btn tinted block', href: '#/cards' }, icon('cards'), 'Xem thẻ')))),
     // 3. Tỷ lệ nhớ đúng 4 tuần: mỗi tuần một cột phần trăm.
     h('section', { class: 'card px-box st-card', style: { marginTop: '16px' } },
       h('div', { class: 'st-head' }, h('h2', {}, 'Tỷ lệ nhớ đúng'), h('span', { class: 'st-sum' }, '4 tuần gần nhất')),
       h('div', { class: 'acc-weeks' }, weeks.map((w, i) => h('div', { class: ['aw-col', w.rate == null ? 'empty' : w.rate >= 0.8 ? 'good' : w.rate >= 0.5 ? 'mid' : 'low', i === weeks.length - 1 ? 'now' : ''] },
         h('div', { class: 'aw-track' }, h('span', { style: { height: `${Math.round((w.rate ?? 0) * 100)}%` } })),
         h('b', {}, w.rate == null ? '–' : pct(w.rate)),
-        h('small', {}, i === weeks.length - 1 ? 'Tuần này' : `${dm(dayKey(w.from))}`)))),
-      byAct.length ? h('div', { class: 'act-chips' }, byAct.map((a) => h('span', { class: 'act-chip' }, ACTIVITY[a.activity] || a.activity, h('b', {}, a.rate == null ? '—' : pct(a.rate)), h('small', {}, `${a.total} lượt`)))) : null),
+        h('small', {}, i === weeks.length - 1 ? 'Tuần này' : `${dm(dayKey(w.from))}`))))),
     // Khả năng ghi nhớ theo từng kỹ năng (đúng/sai, số lượt).
     h('section', { class: 'card px-box st-card', style: { marginTop: '16px' } },
       h('div', { class: 'st-head' }, h('h2', {}, 'Khả năng ghi nhớ'), h('span', { class: 'st-sum' }, 'theo kỹ năng')),
@@ -168,8 +157,4 @@ export async function render(root, ctx) {
 
 function legend() {
   return h('span', { class: 'hm-legend', 'aria-hidden': 'true' }, 'ít', [0, 1, 2, 3, 4].map((i) => h('span', { class: ['hm-cell', 'mini', `l${i}`] })), 'nhiều');
-}
-
-function legendItem(cls, label, n) {
-  return h('span', { class: 'sb-item' }, h('i', { class: cls }), label, h('strong', {}, String(n)));
 }

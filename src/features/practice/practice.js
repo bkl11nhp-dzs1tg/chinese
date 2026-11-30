@@ -14,6 +14,8 @@ import { buildDictionary, segmentSentence } from '../../core/segment.js';
 import { exerciseRunner } from '../exercises/runner.js';
 import { resultView, reviewWords, answerList } from '../exercises/result-view.js';
 import { loadDecomp } from '../../ui/char-anatomy.js';
+import { loadPictures } from '../pictures/pictures.js';
+import { translateSentences } from '../../core/translate-set.js';
 import { GAMES } from '../games/games.js';
 
 export const GAME_ICONS = { match: 'link', race: 'bolt', build: 'blocks', listen: 'headphones', quick: 'target', compose: 'radical', duel: 'trophy', memory: 'cards' };
@@ -179,12 +181,15 @@ export async function renderSkill(root, ctx, { params, query = {} }) {
   if (!skill) { mount(root, h('p', {}, 'Không có kỹ năng này.')); return; }
   const scope = query.scope || s.practice_scope || 'upto';
   const recent = await recentInfo(ctx, data);
-  const { cards, lines, pairs } = scopeOf(data, scope, recent);
+  const { cards, lines, pairs, lessons } = scopeOf(data, scope, recent);
   const dict = buildDictionary(data.cards);
   const stripVi = (vi) => (vi || '').replace(/^\([^)]*\)\s*/, '');
   const withTokens = lines.map((l) => ({ zh: l.zh, vi: stripVi(l.vi), tokens: segmentSentence(l.zh.replace(/[。？！]+$/, ''), dict) }));
   const qa = skill.id === 'qa' ? pairs.map((p) => ({ ...p, q: { ...p.q, vi: stripVi(p.q.vi) }, a: { ...p.a, vi: stripVi(p.a.vi) }, tokens: segmentSentence(p.a.zh.replace(/[。？！!?]+$/, ''), dict) })) : [];
   const decomp = skill.id === 'parts' ? await loadDecomp() : null;
+  const pics = skill.id === 'picture' ? (await loadPictures())?.words : null;
+  const scenes = skill.id === 'picture' ? lessons.filter((l) => l.title) : [];
+  const sentences = skill.id === 'translate' ? translateSentences(lessons, data.exercisesByLesson) : [];
   // Ưu tiên từ / câu lâu chưa gặp; từ hay sai và từ vừa học được cộng điểm.
   // Từ vừa học chưa hỏi đáp xong được ưu tiên mạnh (để con số trên nút giảm dần).
   const recentHz = recent.cards.map((c) => c.hanzi);
@@ -196,12 +201,13 @@ export async function renderSkill(root, ctx, { params, query = {} }) {
     : kind === 'pair'
       ? freshOrder(arr, 'pair', { key: (p) => `${p.q.zh}|${p.a.zh}`, bonus: (p) => Math.min(3, recentHz.filter((w) => (p.q.zh + p.a.zh).includes(w)).length) * 0.8 + Math.min(3, pendingHz.filter((w) => (p.q.zh + p.a.zh).includes(w)).length) * 3 })
       : freshOrder(arr, 'line', { key: (l) => l.zh }));
-  const questions = buildSkillSet(skill.id, { cards, pool: data.cards, lines: withTokens, pairs: qa, n: 10, decomp, order, qaWordShare: scope === 'recent' ? 0.6 : 0.3 });
+  const questions = buildSkillSet(skill.id, { cards, pool: data.cards, lines: withTokens, pairs: qa, n: 10, decomp, order, pics, scenes, allScenes: data.lessons, sentences, qaWordShare: scope === 'recent' ? 0.6 : 0.3 });
   markSeen('w', questions.flatMap((q) => q.card_ids || []));
   markSeen('line', questions.map((q) => q.speak || q.answer).filter((x) => typeof x === 'string'));
   markSeen('pair', questions.filter((q) => q.qa).map((q) => `${q.qa.q.zh}|${q.qa.a.zh}`));
+  const fromToday = query.from === 'today';
   const fromLesson = /^L\d+$/.test(query.from || '') ? query.from : null;
-  const back = fromLesson ? `lesson/${fromLesson}` : `practice?scope=${scope}`;
+  const back = fromToday ? 'today' : fromLesson ? `lesson/${fromLesson}` : `practice?scope=${scope}`;
   if (!questions.length) {
     mount(root, h('div', { class: 'large-title' }, h('h1', {}, skill.label)),
       h('p', { class: 'notice' }, 'Phạm vi này chưa đủ nội dung cho kỹ năng này. Thử chọn phạm vi rộng hơn.'),
@@ -247,9 +253,12 @@ export async function renderSkill(root, ctx, { params, query = {} }) {
           title: `${skill.label}: ${r.score >= 0.8 ? 'Tốt lắm!' : r.score >= 0.5 ? 'Khá ổn' : 'Luyện thêm nhé'}`,
           score: r.score, correct: r.correct, total: r.total, activeMs: session.active_ms, note: leftNote,
         }), reviewWords([...wrong].map((id) => data.cardsById.get(id)).filter(Boolean), { rate: s.tts_rate }), answerList(r.results, { rate: s.tts_rate }));
-        shell.setFooter(h('div', { class: 'row nowrap' },
-          h('button', { class: 'btn big', type: 'button', style: { flex: 1 }, onclick: () => ctx.navigate(back) }, fromLesson ? 'Về bài' : 'Kỹ năng khác'),
-          h('button', { class: 'btn primary big', type: 'button', style: { flex: 1 }, onclick: () => ctx.navigate(`practice/${skill.id}?scope=${scope}${fromLesson ? `&from=${fromLesson}` : ''}&r=${Date.now()}`) }, 'Luyện tiếp')));
+        const again = () => ctx.navigate(`practice/${skill.id}?scope=${scope}${fromToday || fromLesson ? `&from=${query.from}` : ''}&r=${Date.now()}`);
+        const exit = () => ctx.navigate(back);
+        const btn = (label, onclick, primary) => h('button', { class: ['btn', 'big', primary ? 'primary' : ''], type: 'button', style: { flex: 1 }, onclick }, label);
+        shell.setFooter(h('div', { class: 'row nowrap' }, fromToday
+          ? [btn('Luyện lại', again), btn('Bước tiếp', exit, true)]
+          : [btn(fromLesson ? 'Về bài' : 'Kỹ năng khác', exit), btn('Luyện tiếp', again, true)]));
       },
     });
   };

@@ -3,6 +3,10 @@ import { COLOR_PATHS } from './icons-color.js';
 // Icon nét mảnh 24×24, tự vẽ. Icon điều hướng có lớp tô (.tone) đậm lên khi đang chọn. Logo: con dấu chữ 中.
 
 const PATHS = {
+  image: '<rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.5" cy="9.5" r="1.8" fill="currentColor" fill-opacity=".25"/><path d="m4 17 5-4.5 3.5 3 3.5-4 4.5 5"/>',
+  undo: '<path d="M8.5 5 4.5 9l4 4"/><path d="M4.5 9H14a5 5 0 0 1 0 10H8"/>',
+  grid: '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M9 7v10M15 7v10"/><path d="M5 12.2h2M6 10.5v3.4"/>',
+  route: '<circle cx="5.5" cy="18.5" r="2.3" fill="currentColor" fill-opacity=".25"/><circle cx="18.5" cy="5.5" r="2.3" fill="currentColor" fill-opacity=".25"/><path d="M7.8 18.5H15a3.25 3.25 0 0 0 0-6.5H9a3.25 3.25 0 0 1 0-6.5h7.2"/>',
   today: '<path class="tone" fill="currentColor" fill-opacity=".16" stroke="none" d="M2.5 19.5 8 12.5l3.5 4 3-3.5 7 6.5z"/><path d="M7.5 11.5a4.5 4.5 0 0 1 9 0"/><path d="M12 3v2.2M5.2 6l1.5 1.5M18.8 6l-1.5 1.5M3 11.5h1.8M19.2 11.5H21"/><path d="M2.5 19.5 8 12.5l3.5 4 3-3.5 7 6.5"/><path d="M2.5 19.5h19"/>',
   cards: '<rect class="tone" fill="currentColor" fill-opacity=".16" stroke="none" x="3.5" y="6" width="12.5" height="15" rx="2.5"/><path d="M8 3h9.5A3 3 0 0 1 20.5 6v11.5"/><rect x="3.5" y="6" width="12.5" height="15" rx="2.5"/><path d="M9.7 8.6v1M6.5 10.5h6.5v1.3M7.6 12.8h4.6l-2.3 1.7v3.3l-1 .6M6.5 15.4h6.5"/>',
   lessons: '<path class="tone" fill="currentColor" fill-opacity=".16" stroke="none" d="M12 6.5C10 5 7 4.5 3.5 5v13.5C7 18 10 18.5 12 20z"/><path d="M12 6.5C10 5 7 4.5 3.5 5v13.5C7 18 10 18.5 12 20c2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z"/><path d="M12 6.5V20"/><path d="M15.5 5.2V11l1.5-1.2 1.5 1.2V5.1"/>',

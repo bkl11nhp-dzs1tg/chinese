@@ -52,7 +52,12 @@ const HAN_RX = /\p{Script=Han}/u;
 export function questionText(q) {
   if (q.qa) return q.qa.q.zh;
   if (q.type === 'listen') return `Nghe: ${q.speak}`;
+  if (q.type === 'boxes') return `Dịch: ${q.prompt}`;
+  if (q.scene) return 'Câu hợp với tranh';
+  if (q.pic && q.type === 'choose') return 'Nhìn hình chọn chữ';
+  if (q.pic && q.type === 'speak') return `Nhìn hình và nói: ${q.target}`;
   if (q.type === 'draw') {
+    if (q.mode === 'picture') return `Nhìn hình viết: ${q.meaning}`;
     if (q.mode === 'listen') return `Nghe rồi viết: ${q.pinyin || ''}`.trim();
     if (q.mode === 'pinyin') return `Viết chữ có pinyin: ${q.pinyin}`;
     if (q.mode === 'trace') return `Viết theo mẫu: ${q.meaning}`;
@@ -69,6 +74,7 @@ export function questionText(q) {
 export function responseText(q, r) {
   if (r == null) return '—';
   if (q.type === 'draw' || (q.type === 'compose' && q.compose)) return r.score != null ? `Bài viết đạt ${Math.round(r.score * 100)}%` : '—';
+  if (q.type === 'boxes') return r.text || `Viết đúng ${r.passed}/${r.total} chữ`;
   if (q.type === 'compose') return r.text || (r.score != null ? `${Math.round(r.score * 100)}%` : '—');
   if (q.type === 'freewrite') return r.text || '—';
   if (q.type === 'speak') return r.transcript || (r.self ? (r.ok ? 'Tự đánh giá: đọc tốt' : 'Tự đánh giá: chưa tốt') : '—');

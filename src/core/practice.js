@@ -3,8 +3,10 @@
 import { shuffle } from './exercises.js';
 import { freewriteQ } from './recall.js';
 import { buildComposeChars } from './decomp.js';
+import { buildPictureSet } from './pictures.js';
 
 export const SKILLS = [
+  { id: 'picture', label: 'Học với hình ảnh', desc: 'Chọn chữ, viết, nói, đặt câu theo hình', icon: 'image', tone: 'green' },
   { id: 'qa', label: 'Hỏi đáp', desc: 'Nghe câu hỏi trong bài, chọn hoặc ghép câu trả lời', icon: 'chat', tone: 'pink' },
   { id: 'listen', label: 'Nghe', desc: 'Nghe phát âm, chọn chữ hoặc câu đúng', icon: 'headphones', tone: 'blue' },
   { id: 'speak', label: 'Nói', desc: 'Đọc to từ và câu, máy nghe và chấm', icon: 'mic', tone: 'red' },
@@ -14,6 +16,7 @@ export const SKILLS = [
   { id: 'typing', label: 'Gõ pinyin', desc: 'Nhìn chữ, gõ cách đọc', icon: 'keyboard', tone: 'navy' },
   { id: 'sentence', label: 'Ghép câu', desc: 'Sắp xếp từ thành câu đúng ngữ pháp', icon: 'blocks', tone: 'teal' },
   { id: 'write', label: 'Viết chữ', desc: 'Tự viết từ nghĩa, pinyin hoặc âm nghe', icon: 'pencil', tone: 'orange' },
+  { id: 'translate', label: 'Luyện dịch', desc: 'Dịch Việt – Trung, viết từng chữ vào ô', icon: 'grid', tone: 'red' },
   { id: 'compose', label: 'Viết câu', desc: 'Dịch câu và tự đặt câu với từ đã học', icon: 'lessons', tone: 'green' },
   { id: 'parts', label: 'Cấu tạo chữ', desc: 'Ghép bộ thủ, thành phần thành chữ', icon: 'radical', tone: 'purple' },
 ];
@@ -142,7 +145,7 @@ function pickOthers(pool, exclude, key, n, rand) {
  * @param {{cards:Array, pool:Array, lines:Array<{zh,vi,tokens?}>, rand?:Function, n?:number}} src
  *   cards: từ trong phạm vi luyện; pool: kho để lấy phương án nhiễu; lines: câu bài khóa trong phạm vi.
  */
-export function buildSkillSet(skill, { cards = [], pool = cards, lines = [], pairs = [], rand = Math.random, n = 10, decomp = null, order = null, qaWordShare = 0.3 }) {
+export function buildSkillSet(skill, { cards = [], pool = cards, lines = [], pairs = [], rand = Math.random, n = 10, decomp = null, order = null, qaWordShare = 0.3, pics = null, scenes = [], allScenes = scenes, sentences = [] }) {
   // order(arr, kind): thứ tự ưu tiên chọn ('word' | 'line' | 'pair'); mặc định xáo ngẫu nhiên.
   const ord = order || ((a) => shuffle(a, rand));
   const words = cards.filter(usableCard);
@@ -156,7 +159,11 @@ export function buildSkillSet(skill, { cards = [], pool = cards, lines = [], pai
     out.push({ type: 'choose', prompt, answer, options: shuffle([answer, ...others], rand), ...extra });
   };
 
-  if (skill === 'vocab') {
+  if (skill === 'picture') {
+    out.push(...buildPictureSet({ cards, pool, lines: shortLines, scenes, allScenes, pics, rand, n, order }));
+  } else if (skill === 'translate') {
+    for (const s of ord(sentences, 'line').slice(0, Math.min(n, 8))) out.push({ type: 'boxes', prompt: s.vi, answer: s.zh, speak: s.zh, grammar: s.grammar, explanation: '' });
+  } else if (skill === 'vocab') {
     for (const [i, c] of pickWords(n).entries()) {
       if (i % 2) choose(`Chữ nào nghĩa là “${c.meaning}”?`, c.hanzi, pickOthers(poolWords, c, 'hanzi', 3, rand), { card_ids: [c.id], explanation: `${c.hanzi} (${c.pinyin}): ${c.meaning}` });
       else choose(`“${c.hanzi}” nghĩa là gì?`, c.meaning, pickOthers(poolWords, c, 'meaning', 3, rand), { card_ids: [c.id], explanation: `${c.hanzi} (${c.pinyin})` });

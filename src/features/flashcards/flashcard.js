@@ -6,6 +6,7 @@ import { h } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
 import { speak } from '../../ui/speech.js';
 import { strokeViewer } from '../../ui/strokes.js';
+import { picture } from '../pictures/pictures.js';
 import { review, newCardState, markMastered } from '../../core/srs.js';
 
 // grade: 'again' (chưa nhớ → ôn lại sớm), 'good' (đã nhớ → theo lịch), 'mastered' (đã thuộc → ≥ 21 ngày)
@@ -47,6 +48,7 @@ export function flashcard({ card, state, kind, settings, onGrade, onBack = null,
 
   const pinyinSlot = h('div', { class: 'pinyin' });
   const back = h('div', { class: 'back hidden' },
+    picture(card.hanzi, { cls: 'pic-fc' }),
     h('div', { class: 'meaning' }, card.meaning),
     card.pos || card.han_viet ? h('div', { class: 'muted small' }, [card.pos ? `(${card.pos})` : '', card.han_viet ? `Hán Việt: ${card.han_viet}` : ''].filter(Boolean).join(' · ')) : null,
     exampleBlock(example || (card.example ? { zh: card.example, vi: card.example_meaning, pinyin: card.example_pinyin } : null), card.hanzi, rate, dict),

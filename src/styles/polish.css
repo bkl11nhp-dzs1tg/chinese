@@ -388,9 +388,6 @@ body.focus-mode .toast { top: calc(16px + env(safe-area-inset-top)); }
 .aw-col b { font-size: 16px; font-variant-numeric: tabular-nums; }
 .aw-col.empty b { color: var(--muted); }
 .aw-col small { font-size: 11px; color: var(--muted); font-weight: 600; white-space: nowrap; }
-.act-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.act-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--surface-2); font-size: 13px; }
-.act-chip small { color: var(--muted); }
 /* Lịch học: thang màu hồng thay vì cam */
 .hm-cell.l3 { background: #ec5a74; color: #fff; }
 .hm-cell.l4 { background: #b81f3a; color: #fff; }

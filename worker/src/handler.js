@@ -1,11 +1,14 @@
+import { verifyGoogleToken, googleUsername } from './google.js';
+
 // API tài khoản + đồng bộ (mục 12). Chạy trên Cloudflare Workers với D1; cũng chạy được trên Node
 // (scripts/sync-dev-server.js) với lớp giả lập D1 trên node:sqlite.
 //
 // POST /api/register   {username, password}          → {token, user}
 // POST /api/login      {username, password}          → {token, user}
+// POST /api/google     {credential}                  → {token, user}  (ID token của Google; kèm Authorization thì liên kết vào tài khoản đang đăng nhập)
 // POST /api/logout                                    → {ok}
 // GET  /api/me                                        → {user}
-// POST /api/account/delete {password}                 → {ok}   (xóa tài khoản và toàn bộ dữ liệu)
+// POST /api/account/delete {password | credential}                 → {ok}   (xóa tài khoản và toàn bộ dữ liệu)
 // POST /api/sync/push  {changes:[{store,key,data}]}   → {cursor}   (data = null nghĩa là xóa)
 // GET  /api/sync/pull?cursor=N                         → {cursor, more, changes:[{store,key,data}]}
 // GET  /api/push/key                                 → {key}  (khóa công khai VAPID)
@@ -124,7 +127,7 @@ async function serveAudio(request, bucket, key, headers) {
   return new Response(obj.body, { status: 200, headers: { ...base, 'Content-Length': String(size) } });
 }
 
-export async function handle(request, env, { now = Date.now() } = {}) {
+export async function handle(request, env, { now = Date.now(), googleKeys } = {}) {
   const headers = cors(request, env);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   const url = new URL(request.url);
@@ -152,13 +155,37 @@ export async function handle(request, env, { now = Date.now() } = {}) {
       const username = normUsername(body.username);
       await loginGuard(db, username, now);
       const u = await db.prepare('SELECT id, pass_hash, salt, iterations FROM users WHERE username = ?').bind(username).first();
-      const ok = u && safeEqual(await hashPassword(String(body.password || ''), u.salt, u.iterations), u.pass_hash);
+      const ok = u && u.pass_hash && safeEqual(await hashPassword(String(body.password || ''), u.salt, u.iterations), u.pass_hash);
       if (!ok) {
         await loginFail(db, username, now);
         throw new HttpError(401, 'Sai tên đăng nhập hoặc mật khẩu.');
       }
       await db.prepare('DELETE FROM login_attempts WHERE username = ?').bind(username).run();
       return json({ token: await newSession(db, u.id, now), user: { id: u.id, username } }, 200, headers);
+    }
+
+    if (request.method === 'POST' && path === '/api/google') {
+      if (!env.GOOGLE_CLIENT_ID) throw new HttpError(503, 'Đăng nhập Google chưa được bật.');
+      const body = await readJson(request);
+      const g = await verifyGoogleToken(body.credential, { clientId: env.GOOGLE_CLIENT_ID, now, getKeys: googleKeys });
+      if (!g) throw new HttpError(401, 'Không xác minh được tài khoản Google.');
+      const owner = await db.prepare('SELECT id, username FROM users WHERE google_sub = ?').bind(g.sub).first();
+      if (request.headers.get('Authorization')) {
+        // Liên kết Google vào tài khoản đang đăng nhập.
+        const me = await auth(request, db, now);
+        if (owner && owner.id !== me.id) throw new HttpError(409, 'Tài khoản Google này đã gắn với người dùng khác.');
+        await db.prepare('UPDATE users SET google_sub = ? WHERE id = ?').bind(g.sub, me.id).run();
+        return json({ ok: true }, 200, headers);
+      }
+      if (owner) return json({ token: await newSession(db, owner.id, now), user: { id: owner.id, username: owner.username } }, 200, headers);
+      // Chỉ nhận diện bằng google_sub. Không tự gộp vào tài khoản mật khẩu trùng email (người khác có thể đã đăng ký tên đó).
+      const username = await googleUsername(g, async (u) => !!(await db.prepare('SELECT 1 FROM users WHERE username = ?').bind(u).first()));
+      const id = crypto.randomUUID();
+      await db.batch([
+        db.prepare('INSERT INTO users (id, username, pass_hash, salt, iterations, created_at, google_sub) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, username, '', '', PBKDF2_ITER, now, g.sub),
+        db.prepare('INSERT INTO counters (user_id, seq) VALUES (?, 0)').bind(id),
+      ]);
+      return json({ token: await newSession(db, id, now), user: { id, username } }, 201, headers);
     }
 
     // MP3 của sách: <audio> không gửi được header nên token đi qua ?t=.
@@ -190,7 +217,10 @@ export async function handle(request, env, { now = Date.now() } = {}) {
       return json({ ok: true }, 200, headers);
     }
 
-    if (request.method === 'GET' && path === '/api/me') return json({ user: { id: user.id, username: user.username } }, 200, headers);
+    if (request.method === 'GET' && path === '/api/me') {
+      const u = await db.prepare('SELECT google_sub, pass_hash FROM users WHERE id = ?').bind(user.id).first();
+      return json({ user: { id: user.id, username: user.username, google: !!u?.google_sub, password: !!u?.pass_hash } }, 200, headers);
+    }
 
     if (request.method === 'POST' && path === '/api/logout') {
       await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(user.tokenHash).run();
@@ -199,8 +229,13 @@ export async function handle(request, env, { now = Date.now() } = {}) {
 
     if (request.method === 'POST' && path === '/api/account/delete') {
       const body = await readJson(request);
-      const u = await db.prepare('SELECT pass_hash, salt, iterations FROM users WHERE id = ?').bind(user.id).first();
-      if (!u || !safeEqual(await hashPassword(String(body.password || ''), u.salt, u.iterations), u.pass_hash)) throw new HttpError(401, 'Mật khẩu không đúng.');
+      const u = await db.prepare('SELECT pass_hash, salt, iterations, google_sub FROM users WHERE id = ?').bind(user.id).first();
+      let ok = false;
+      if (body.credential && env.GOOGLE_CLIENT_ID && u?.google_sub) {
+        const g = await verifyGoogleToken(body.credential, { clientId: env.GOOGLE_CLIENT_ID, now, getKeys: googleKeys });
+        ok = g?.sub === u.google_sub;
+      } else if (u?.pass_hash) ok = safeEqual(await hashPassword(String(body.password || ''), u.salt, u.iterations), u.pass_hash);
+      if (!ok) throw new HttpError(401, body.credential ? 'Sai tài khoản Google.' : 'Mật khẩu không đúng.');
       await db.batch([
         db.prepare('DELETE FROM records WHERE user_id = ?').bind(user.id),
         db.prepare('DELETE FROM push_subs WHERE user_id = ?').bind(user.id),
