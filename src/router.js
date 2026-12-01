@@ -21,8 +21,16 @@ export function createRouter(routes, { onChange } = {}) {
     return { route: routes[0], params: {}, query, name: routes[0].path };
   }
 
-  async function run(root, ctx) {
+  // Chuyển trang nhanh: chờ màn trước vẽ xong (tối đa 1,5 giây) để nó không vẽ đè lên màn mới.
+  let last = Promise.resolve();
+  function run(root, ctx) {
     const my = ++token;
+    const wait = Promise.race([last, new Promise((r) => setTimeout(r, 1500))]);
+    last = wait.then(() => (my === token ? open(root, ctx, my) : undefined));
+    return last;
+  }
+
+  async function open(root, ctx, my) {
     if (typeof cleanup === 'function') {
       try { await cleanup(); } catch (e) { console.error(e); }
     }

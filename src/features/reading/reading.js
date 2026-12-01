@@ -9,7 +9,7 @@
 
 import { h, mount, toast, confirmDialog } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
-import { speak, ttsSupported, RATES } from '../../ui/speech.js';
+import { speak, stopSpeak, isSpeaking, RATES } from '../../ui/speech.js';
 import { cue } from '../../ui/feedback.js';
 import { buildDictionary, segmentSentence, isHanChar } from '../../core/segment.js';
 import { cardStatus } from '../../core/srs.js';
@@ -284,16 +284,15 @@ export async function renderReader(root, ctx, { params }) {
         stopSeg = () => { clearInterval(t); audioEl.pause(); resolve(); };
         return;
       }
-      if (!ttsSupported()) return resolve();
-      // Chờ máy báo đọc xong. Phòng khi máy không báo: coi là xong nếu im lặng liên tục 2,5 giây.
+      // Chờ máy báo đọc xong. Phòng khi máy không báo: coi là xong nếu im lặng liên tục 4 giây.
       let cancelled = false;
       let quietSince = Date.now();
       const finish = () => { clearInterval(wait); resolve(); };
       const wait = setInterval(() => {
-        if (speechSynthesis.speaking || speechSynthesis.pending) quietSince = Date.now();
-        else if (Date.now() - quietSince > 2500) finish();
+        if (isSpeaking()) quietSince = Date.now();
+        else if (Date.now() - quietSince > 4000) finish();
       }, 200);
-      stopSeg = () => { cancelled = true; speechSynthesis.cancel(); finish(); };
+      stopSeg = () => { cancelled = true; stopSpeak(); finish(); };
       speak(st.hanzi, rate, { gender: st.speaker ? voiceOf(st.speaker) : null, onEnd: finish, isCancelled: () => cancelled });
     });
   }
@@ -590,7 +589,6 @@ export async function renderReader(root, ctx, { params }) {
         modeBar,
         h('div', { class: 'tool-chips' }, optBtn('pinyin', 'Pinyin'), optBtn('meaning', 'Nghĩa'), optBtn('highlight', 'Tô từ lạ'), fontBtn),
         audioSrc && !flat.some((x) => x.audio_ms) ? h('div', { class: 'reader-mp3' }, audioPlayer(audioSrc, 'MP3 của sách')) : null),
-      !audioEl && !ttsSupported() ? h('p', { class: 'notice small' }, 'Trình duyệt không hỗ trợ đọc giọng máy.') : null,
       h('div', { class: 'reader-card px-box' }, content),
       h('div', { class: 'player-wrap' }, playerBar, rateBtn)),
     scrim, sheet);

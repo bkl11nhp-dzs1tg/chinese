@@ -101,7 +101,7 @@ Hoạt động khác ảnh hưởng đến lịch ôn:
 
 - Cho câu tiếng Việt, viết tay từng chữ vào ô, hoặc gõ bàn phím.
 - Câu lấy từ ví dụ ngữ pháp, bài khóa và câu sách bài tập, dài 3–14 chữ, mỗi lượt 8 câu. Nếu câu dùng một điểm ngữ pháp của bài thì có ô ngữ pháp mở ra xem.
-- **Viết tay**: một chữ đúng khi giống mẫu ≥ 70%; chữ đã xem gợi ý không tính. Câu đạt khi đúng ≥ 80% số chữ.
+- **Viết tay**: một chữ đúng khi máy nhận ra đúng chữ và giống mẫu ≥ 70%; chữ đã xem gợi ý không tính. Câu đạt khi đúng ≥ 80% số chữ.
 - **Gõ**: so từng chữ với đáp án, bỏ qua dấu câu, đạt khi giống ≥ 80%. App chỉ so với một đáp án, nên cách nói khác mà đúng vẫn có thể bị chấm sai.
 
 → `src/core/translate-set.js`, `src/features/exercises/boxes.js`
@@ -146,12 +146,16 @@ Chọn **kiểu học** và **thời lượng** (10, 20, 30, 45 phút):
 
 ## 11. Chấm nói và viết
 
-- **Nói**: trình duyệt nhận giọng nói, đúng khi trùng ≥ 70% số chữ theo thứ tự. App kiểm tra chữ, **không chấm thanh điệu**. Máy không hỗ trợ thì tự đánh giá.
-- **Viết chữ**: so hình dáng với chữ mẫu (độ phủ và độ chính xác), đạt ≥ 70%. Không kiểm tra thứ tự nét. Xem gợi ý thì tính là chưa nhớ.
+- **Nói**: giữ nút micro để nói, thả ra là chấm (chạm nhanh thì bật, chạm lần nữa thì dừng). Đúng khi trùng ≥ 70% số chữ theo thứ tự, hoặc trùng ≥ 70% số âm (pinyin có thanh) vì máy hay ghi chữ đồng âm. Máy tự đoán chữ theo ngữ cảnh nên **không đánh giá chính xác từng thanh điệu**. Nhận dạng cần mạng. Máy không hỗ trợ (thường gặp ở app đã cài trên iPhone) thì ghi âm để nghe lại và tự đánh giá.
+- **Viết chữ**, hai bước:
+  1. *Nhận dạng*: nét viết được so với 3758 chữ ngay trên máy, không cần mạng. Nhận ra chữ khác, hoặc không rõ chữ gì, thì tính là sai dù % cao.
+  2. *Độ giống*: đúng chữ rồi mới xét hình dáng so với mẫu, đạt từ 70%.
+
+  Không bắt buộc đúng thứ tự nét; số nét khác mẫu thì hiện để biết. Xem gợi ý thì tính là chưa nhớ. Luyện dịch và trang tập viết cũng áp dụng bước nhận dạng.
 - **Viết câu**: so từng chữ, đạt ≥ 80%.
 - **Đặt câu**: kiểm tra có dùng từ và đủ dài, kèm bản dịch máy để tự đối chiếu. Không chấm ngữ pháp.
 
-→ `src/core/practice.js`, `src/features/exercises/handwriting.js`
+→ `src/core/ink.js`, `src/core/practice.js`, `src/ui/mic.js`, `src/features/exercises/handwriting.js`
 
 ## 12. Nhắc học
 

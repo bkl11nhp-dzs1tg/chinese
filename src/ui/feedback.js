@@ -1,14 +1,20 @@
 // Phản hồi cảm giác: rung nhẹ (Android) và âm báo ngắn tự tổng hợp (không cần file âm thanh).
 // Bật/tắt trong Cài đặt (sound_enabled). iOS Safari không hỗ trợ rung: bỏ qua, không lỗi.
 
+import { onAudioUnlock } from './speech.js';
+
 let enabled = true;
 let ctx = null;
 
 export function setFeedbackEnabled(v) { enabled = v !== false; }
 
+// iPhone: AudioContext phải được mở trong lần chạm đầu, nếu không mọi âm báo đều im.
+onAudioUnlock(() => { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume?.(); });
+
 function tone(freqs, dur = 0.09, gap = 0.07) {
   try {
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state !== 'running') ctx.resume?.();
     const t0 = ctx.currentTime;
     freqs.forEach((f, i) => {
       const o = ctx.createOscillator();

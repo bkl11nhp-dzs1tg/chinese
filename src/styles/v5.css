@@ -111,3 +111,40 @@
 .auth-or { display: flex; align-items: center; gap: 12px; margin: 18px 0 14px; color: var(--muted); font-size: 13px; }
 .auth-or::before, .auth-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 .g-slot { display: flex; justify-content: center; min-height: 44px; color-scheme: light; }
+
+/* ---------- nhận dạng chữ viết */
+.ink-reads { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 10px; }
+.ink-read { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 10px; border-radius: 14px; background: var(--surface); color: var(--ink); }
+.ink-read svg { width: 18px; height: 18px; flex: none; }
+.ir-ch { font-size: 28px; line-height: 1.2; }
+.ink-read.ok svg { color: var(--good); }
+.ink-read.no > .ir-ch:first-child, .ink-read.no svg { color: var(--bad); }
+.ink-read .ir-arrow { display: grid; }
+.ink-read .ir-target { color: var(--good); }
+.ink-read small { color: var(--muted); white-space: nowrap; }
+
+/* ---------- micro nhấn giữ */
+.mic-hold { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 22px; }
+.mic-hold .mic-btn { width: 104px; height: 104px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.mic-hold .mic-btn svg { pointer-events: none; }
+.mic-hold .mic-btn.listening { transform: scale(1.1); }
+.mic-hold .mic-btn.busy { opacity: .65; }
+.mic-label { color: var(--muted); font-weight: 600; user-select: none; -webkit-user-select: none; }
+.mic-live { min-height: 1.5em; font-size: 22px; text-align: center; }
+.center-row { justify-content: center; gap: 10px; }
+.heard-diff { margin: 6px 0; }
+
+/* ---------- cài lên iPhone */
+.ios-install { width: min(420px, calc(100vw - 32px)); border: 0; border-radius: 24px; padding: 22px; background: var(--surface); color: var(--ink); }
+.ios-install::backdrop { background: rgba(20, 8, 12, .5); }
+@media (max-width: 600px) { .ios-install { margin: auto auto calc(16px + env(safe-area-inset-bottom)); } }
+.ii-steps { list-style: none; margin: 22px 0 4px; padding: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.ii-step { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; font-size: 14px; line-height: 1.3; }
+.ii-ics { height: 60px; display: grid; place-items: center; }
+.ii-key { width: 60px; height: 60px; border-radius: 18px; display: grid; place-items: center; background: var(--surface-2); color: #0a7aff; }
+.ii-key svg { width: 32px; height: 32px; }
+.ii-app svg { width: 58px; height: 58px; }
+.ii-arrow { color: var(--muted); height: 60px; display: grid; place-items: center; }
+.ii-arrow svg { width: 18px; height: 18px; }
+.ios-install .btn.block { margin-top: 20px; }
+.install-fab .if-main > svg { flex: none; }

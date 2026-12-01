@@ -78,9 +78,10 @@ export function boxArea(answer, { onChange } = {}) {
         const r = gradeSentence(input.value, answer);
         return { ...r, text: input.value, passed: r.diff.filter((d) => d.kind === 'ok').length, total: cells.length };
       }
-      const marks = cells.map((c) => !c.pad.isEmpty() && !c.hinted && c.pad.score() >= PASS_INK);
+      const reads = cells.map((c) => ({ target: c.ch, ...(c.pad.read() || { ch: null, ok: null }) }));
+      const marks = cells.map((c, i) => !c.pad.isEmpty() && !c.hinted && reads[i].ok !== false && c.pad.score() >= PASS_INK);
       const passed = marks.filter(Boolean).length;
-      return { marks, passed, total: cells.length, score: passed / cells.length, ok: passed / cells.length >= 0.8, hints: cells.filter((c) => c.hinted).length };
+      return { marks, reads: reads.filter((_, i) => !cells[i].pad.isEmpty()), passed, total: cells.length, score: passed / cells.length, ok: passed / cells.length >= 0.8, hints: cells.filter((c) => c.hinted).length };
     },
     showAnswer(r) {
       board.remove();

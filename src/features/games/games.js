@@ -3,7 +3,7 @@
 
 import { h, mount } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
-import { speak, chineseVoice, ttsSupported } from '../../ui/speech.js';
+import { speak, chineseVoice, stopSpeak } from '../../ui/speech.js';
 import { shuffle } from '../../core/exercises.js';
 import { freshOrder, markSeen } from '../../core/variety.js';
 import { flashText, bump } from '../../ui/feedback.js';
@@ -238,7 +238,7 @@ export function listenGame({ cards, pool, rate = 1, onResult, onDone, onProgress
     speak(c.hanzi, rate);
   }
   show();
-  return { el: root, destroy: () => { if (ttsSupported()) speechSynthesis.cancel(); } };
+  return { el: root, destroy: () => { stopSpeak(); } };
 }
 
 export { chineseVoice, fmtSec };

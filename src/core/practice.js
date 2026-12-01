@@ -301,6 +301,18 @@ export function qaQuestions(pairs, { rand = Math.random, n = 10, order = null, w
   return out;
 }
 
+/** Chấm phần nói theo âm: so pinyin (có thanh) từng chữ theo thứ tự, trùng ≥ 70%. a, b: mảng pinyin từ charPinyin. */
+export function gradeSpeechSound(a, b) {
+  const x = a.filter(Boolean), y = b.filter(Boolean);
+  if (!x.length || !y.length) return false;
+  const dp = Array(y.length + 1).fill(0);
+  for (const s of x) {
+    let prev = 0;
+    for (let j = 1; j <= y.length; j++) { const t = dp[j]; dp[j] = s === y[j - 1] ? prev + 1 : Math.max(dp[j], dp[j - 1]); prev = t; }
+  }
+  return dp[y.length] / y.length >= 0.7;
+}
+
 /** Chấm phần nói: so khớp chữ Hán sau khi bỏ dấu câu; chấp nhận nếu trùng ≥ 70% ký tự theo thứ tự. */
 export function gradeSpeech(transcript, target) {
   const clean = (s) => [...String(s).replace(/[^\p{Script=Han}a-zA-Z0-9]/gu, '')];

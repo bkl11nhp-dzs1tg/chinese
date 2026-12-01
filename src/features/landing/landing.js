@@ -81,7 +81,7 @@ export async function render(root, ctx, { query = {} } = {}) {
     h('div', { class: 'lp-bg', 'aria-hidden': 'true' }, deco('branch', 'lp-branch'), deco('mountains', 'lp-mtn'), deco('pavilion', 'lp-pavilion')),
     h('div', { class: 'lp-main' },
       h('section', { class: 'lp-hero' },
-        h('div', { class: 'lp-vert', 'aria-hidden': 'true' }, h('span', { class: 'han' }, '汉语')),
+        h('div', { class: 'lp-vert han', 'aria-hidden': 'true' }, h('span', {}, '汉'), h('span', {}, '语')),
         h('div', { class: 'lp-copy' },
           h('h1', {}, 'Tự học tiếng Trung', h('br'), h('em', {}, 'mỗi ngày.')),
           h('p', { class: 'lp-lead' }, started ? `Bạn đã học ${learned} từ. Thêm 15 phút hôm nay nhé!` : 'Tiếp thu mỗi bài học chỉ từ 15 phút.'))),

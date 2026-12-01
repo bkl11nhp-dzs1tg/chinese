@@ -4,6 +4,9 @@ import { COLOR_PATHS } from './icons-color.js';
 
 const PATHS = {
   image: '<rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.5" cy="9.5" r="1.8" fill="currentColor" fill-opacity=".25"/><path d="m4 17 5-4.5 3.5 3 3.5-4 4.5 5"/>',
+  share: '<path d="M12 15V3.5"/><path d="M8 7l4-3.8L16 7"/><path d="M8 10H6.5a1.5 1.5 0 0 0-1.5 1.5v7.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-7.5a1.5 1.5 0 0 0-1.5-1.5H16"/>',
+  plusSquare: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.2v7.6M8.2 12h7.6"/>',
+  compass: '<circle cx="12" cy="12" r="8.8"/><path d="m15.8 8.2-2.4 5.2-5.2 2.4 2.4-5.2z" fill="currentColor" fill-opacity=".25"/>',
   undo: '<path d="M8.5 5 4.5 9l4 4"/><path d="M4.5 9H14a5 5 0 0 1 0 10H8"/>',
   grid: '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M9 7v10M15 7v10"/><path d="M5 12.2h2M6 10.5v3.4"/>',
   route: '<circle cx="5.5" cy="18.5" r="2.3" fill="currentColor" fill-opacity=".25"/><circle cx="18.5" cy="5.5" r="2.3" fill="currentColor" fill-opacity=".25"/><path d="M7.8 18.5H15a3.25 3.25 0 0 0 0-6.5H9a3.25 3.25 0 0 1 0-6.5h7.2"/>',

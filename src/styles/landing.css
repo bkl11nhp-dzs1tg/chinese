@@ -5,8 +5,10 @@
 .lp-side { position: relative; z-index: 1; }
 .lp-branch { position: absolute; top: -14px; right: -40px; width: 170px; opacity: .5; pointer-events: none; z-index: 0; }
 
-.lp-hero { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; }
-.lp-vert .han { writing-mode: vertical-rl; font-size: clamp(58px, 15vw, 120px); line-height: .95; font-weight: 700; color: var(--ink); }
+.lp-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 22px; align-items: center; }
+/* Xếp dọc bằng lưới, không dùng writing-mode: Safari tính sai bề rộng chữ dọc nên đè lên tiêu đề. */
+.lp-vert { display: grid; justify-items: center; flex: none; width: 1em; font-size: clamp(58px, 15vw, 120px); line-height: 1.02; font-weight: 700; color: var(--ink); }
+.lp-vert span { display: block; width: 1em; text-align: center; }
 .lp-copy { display: grid; gap: 10px; }
 .lp-copy h1 { font-size: clamp(28px, 7.4vw, 52px); line-height: 1.1; margin: 0; }
 .lp-copy h1 em { font-style: normal; color: var(--accent); }
@@ -95,7 +97,7 @@
 @media (orientation: landscape) and (max-height: 560px) {
   .lp { grid-template-columns: 1.1fr .9fr; gap: 24px; padding-top: 12px; align-items: start; }
   .lp-branch { width: 150px; top: -10px; right: -20px; }
-  .lp-vert .han { font-size: 56px; }
+  .lp-vert { font-size: 56px; }
   .lp-copy h1 { font-size: 28px; }
   .lp-cta { grid-template-columns: auto; }
   .lp-go { min-height: 48px; font-size: 16px; }

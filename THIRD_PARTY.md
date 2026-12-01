@@ -3,7 +3,7 @@
 | Dữ liệu | Dùng cho | Giấy phép |
 |---|---|---|
 | [Make Me a Hanzi](https://github.com/skishore/makemeahanzi) – `dictionary.txt` | Cấu tạo chữ, bộ thủ, gợi ý nhớ (`data/decomp.json`) | LGPL-3.0 (dữ liệu từ Unihan + CJKlib) |
-| [hanzi-writer-data](https://github.com/chanind/hanzi-writer-data) | Thứ tự nét (tải từ CDN khi dùng) | Arphic Public License |
+| [hanzi-writer-data](https://github.com/chanind/hanzi-writer-data) | Thứ tự nét (tải từ CDN khi dùng); nhận dạng chữ viết (`src/features/ink/ink-data.json`, đường tâm nét đã rút gọn) | Arphic Public License |
 | [hanviet-pinyin-wordlist](https://github.com/ph0ngp/hanviet-pinyin-wordlist) | Âm Hán Việt theo từng cách đọc (trường `hv` trong `data/decomp.json`), dựa trên *Hán Việt tự điển* – Thiều Chửu (1942) | MIT (xem dưới) |
 | [Unicode Unihan](https://www.unicode.org/charts/unihan.html) – `Unihan_Variants.txt` | Đổi chữ giản thể sang phồn thể để tra âm Hán Việt | Unicode License v3 |
 | [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) (Flat, qua `@iconify-json/fluent-emoji-flat`) | Hình minh họa từ vựng (`src/features/pictures/pics.json`); cờ, chấm màu và vài hình khác tự vẽ | MIT, Copyright (c) Microsoft Corporation |

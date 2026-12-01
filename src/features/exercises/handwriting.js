@@ -5,6 +5,7 @@ import { h } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
 import { inkScore } from '../../core/practice.js';
 import { strokeViewer } from '../../ui/strokes.js';
+import { loadRecognizer, checkInk } from '../ink/recognizer.js';
 
 const GRID = 48;
 /** Điểm tối thiểu để một chữ viết tay được tính là đạt. */
@@ -13,6 +14,7 @@ const FONT = '"PingFang SC","Noto Sans SC","Microsoft YaHei","Source Han Sans SC
 
 /** Một ô viết cho một chữ. Trả về { el, isEmpty(), score(), showAnswer(), clear(), setGuide(on) }. */
 export function charPad(ch, { size = 260, onInk, onStroke } = {}) {
+  loadRecognizer();
   const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
   const canvas = h('canvas', { class: 'hw-canvas', width: size * dpr, height: size * dpr, style: { width: `${size}px`, height: `${size}px` }, 'aria-label': `Ô viết chữ ${ch}` });
   const guide = h('span', { class: 'hw-guide han', lang: 'zh-CN', 'aria-hidden': 'true', style: { fontSize: `${size * 0.82}px` } }, ch);
@@ -73,6 +75,8 @@ export function charPad(ch, { size = 260, onInk, onStroke } = {}) {
     undo() { strokes.pop(); redraw(); onInk?.(); },
     setGuide(on) { wrap.classList.toggle('show-guide', on); },
     showAnswer(ok) { wrap.classList.add('show-guide', 'answered', ok ? 'ok' : 'no'); },
+    /** Nhận dạng chữ vừa viết: { ch, ok, strokes, expected } hoặc null (chưa có dữ liệu). */
+    read: () => (strokes.length ? checkInk(strokes, ch) : null),
     score() {
       const f = 256 / size;
       const user = mask((x) => { x.lineCap = 'round'; x.lineJoin = 'round'; x.lineWidth = lw * f; x.strokeStyle = '#000'; for (const s of strokes) { x.beginPath(); s.forEach(([px, py], k) => (k ? x.lineTo(px * f, py * f) : x.moveTo(px * f, py * f))); if (s.length === 1) x.lineTo(s[0][0] * f + 0.1, s[0][1] * f); x.stroke(); } });
@@ -115,6 +119,8 @@ export function writeArea(word, { onChange, guide: guideMode = 'toggle' } = {}) 
     usedGuide: () => (guide && guideMode !== 'on') || hinted,
     usedHint: () => hinted,
     score: () => Math.min(...pads.map((p) => p.score())),
+    /** Từng ô: chữ cần viết và chữ máy nhận ra. */
+    reads: () => pads.map((p, k) => ({ target: chars[k], ...(p.read() || { ch: null, ok: null }) })),
     showAnswer: (ok) => { pads.forEach((p) => p.showAnswer(ok)); tools.remove(); },
   };
 }
@@ -142,7 +148,8 @@ export function sheetArea(word, reps, { onChange } = {}) {
       h('div', { class: 'ws-pads' }, pads.map((p) => p.el)));
     rows.push({ pads, el });
   }
-  const scoreOf = (r) => (r.pads.some((p) => p.isEmpty()) ? 0 : Math.min(...r.pads.map((p) => p.score())));
+  // Viết ra chữ khác thì lượt đó không đạt, dù nét giống bao nhiêu.
+  const scoreOf = (r) => (r.pads.some((p) => p.isEmpty()) ? 0 : Math.min(...r.pads.map((p) => (p.read()?.ok === false ? Math.min(p.score(), PASS_INK - 0.01) : p.score()))));
   const tools = h('div', { class: 'hw-tools' },
     h('button', { class: 'chip opt', type: 'button', onclick: () => { const last = order.pop(); if (last) rows[last[0]].pads[last[1]].undo(); } }, icon('back'), 'Hoàn tác'),
     h('button', { class: 'chip opt', type: 'button', onclick: () => { order.length = 0; rows.forEach((r) => r.pads.forEach((p) => p.clear())); } }, icon('trash'), 'Xóa hết'));
