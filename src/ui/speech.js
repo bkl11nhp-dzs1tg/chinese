@@ -1,10 +1,16 @@
-// Phát âm (mục 9.6): giọng đọc của máy (speechSynthesis); máy không đọc được thì phát giọng đọc trực tuyến.
+// Phát âm (mục 9.6). Ba nguồn:
+//   1. File tiếng đóng sẵn (public/voice/*.mp3): dùng trên iPhone và máy không có giọng tiếng Trung.
+//   2. Giọng đọc của máy (speechSynthesis).
+//   3. Giọng đọc trực tuyến: khi hai nguồn trên không có.
 //
 // Lưu ý iPhone (Safari):
 // - Lần đọc đầu phải nằm ngay trong thao tác chạm: không được "await" trước speechSynthesis.speak().
 // - Chỉ touchend / click được tính là thao tác (pointerdown, touchstart thì không).
 // - Danh sách giọng thường rỗng lúc đầu và không báo "voiceschanged".
 // - Gạt chế độ im lặng làm mất tiếng Web Audio / giọng đọc: khai báo audioSession kiểu "playback".
+
+import { voiceKey, voiceText } from '../core/voice-key.js';
+import VOICE_KEYS from '../core/voice-index.json';
 
 /** Các tốc độ đọc cho người học chọn (0.5× – 2×). */
 export const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -60,29 +66,48 @@ export async function genderVoice(gender) {
 }
 
 // ---------------------------------------------------------------- giọng đọc trực tuyến (dự phòng)
-const ONLINE = [
-  (t) => `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=zh-CN&q=${encodeURIComponent(t)}`,
-  (t) => `https://dict.youdao.com/dictvoice?le=zh&audio=${encodeURIComponent(t)}`,
-];
-const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+const ONLINE = [(t) => `https://dict.youdao.com/dictvoice?le=zh&audio=${encodeURIComponent(t)}`];
+
+// File tiếng đóng sẵn trong app.
+const VOICE = new Set(VOICE_KEYS.split(' '));
+/** Địa chỉ file tiếng của một câu (null nếu không có). Có bản giọng nam thì dùng khi cần. */
+export function voiceUrl(text, gender = null) {
+  if (!voiceText(text)) return null;
+  const male = gender === 'male' ? voiceKey(text, true) : null;
+  const key = male && VOICE.has(male) ? male : voiceKey(text);
+  return VOICE.has(key) ? `./voice/${key}.mp3` : null;
+}
+/** Nguồn vừa phát và lỗi gần nhất (cho nút thử tiếng trong Cài đặt). */
+export const audioStatus = { source: '', error: '' };
+const SILENT = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
 let player = null; // một thẻ <audio> dùng chung, được mở khóa ở lần chạm đầu
 function getPlayer() {
   if (!player && typeof Audio !== 'undefined') { player = new Audio(); player.preload = 'auto'; player.setAttribute('playsinline', ''); }
   return player;
 }
 
-function playOnline(text, rate, my, onEnd, k = 0) {
+/** Phát lần lượt các địa chỉ tới khi có tiếng. fallback: gọi khi không địa chỉ nào phát được. */
+function playUrls(urls, rate, my, onEnd, fallback = null, k = 0) {
   const a = getPlayer();
   if (my !== token) return;
-  if (!a || k >= ONLINE.length || navigator.onLine === false) { onEnd?.(); return; }
+  if (!a || k >= urls.length) { if (fallback) fallback(); else onEnd?.(); return; }
   let moved = false;
-  const next = () => { if (!moved) { moved = true; playOnline(text, rate, my, onEnd, k + 1); } };
+  const next = () => { if (!moved) { moved = true; playUrls(urls, rate, my, onEnd, fallback, k + 1); } };
   a.onended = () => { if (my === token) onEnd?.(); };
-  a.onerror = next;
-  a.src = ONLINE[k](text);
+  a.onplaying = () => { audioStatus.source = urls[k].startsWith('./') ? 'Tiếng có sẵn' : 'Giọng trực tuyến'; };
+  a.onerror = () => { if (my !== token) return; audioStatus.error = `tải ${a.error?.code ?? ''}`; next(); };
+  a.src = urls[k];
   a.playbackRate = Math.max(0.5, Math.min(2, rate));
   a.preservesPitch = true;
-  a.play().catch((e) => { if (e?.name === 'NotAllowedError') { moved = true; onEnd?.(); } else next(); });
+  a.play().catch((e) => {
+    if (my !== token || e?.name === 'AbortError') return;
+    audioStatus.error = e?.name || 'lỗi';
+    next();
+  });
+}
+function playOnline(text, rate, my, onEnd) {
+  const file = voiceUrl(text);
+  playUrls([...(file ? [file] : []), ...(navigator.onLine === false ? [] : ONLINE.map((f) => f(text)))], rate, my, onEnd);
 }
 
 // ---------------------------------------------------------------- đọc
@@ -104,12 +129,22 @@ export const isSpeaking = () => (ttsSupported() && (speechSynthesis.speaking || 
  */
 export function speak(text, rate = 1, { gender = null, onEnd = null, isCancelled = null } = {}) {
   if (!text) { onEnd?.(); return Promise.resolve(false); }
+  audioStatus.error = '';
   const busy = ttsSupported() && (speechSynthesis.speaking || speechSynthesis.pending);
   stopSpeak();
   const my = token;
   let ended = false;
   const end = () => { if (!ended) { ended = true; onEnd?.(); } };
   const cancelled = () => my !== token || isCancelled?.();
+  // iPhone / máy không có giọng tiếng Trung: ưu tiên file có sẵn, phát ngay trong lượt chạm.
+  const file = voiceUrl(text, gender);
+  if (file && (IOS || !ttsSupported() || (voices.length && !pickVoice()))) {
+    playUrls([file], rate, my, end, () => synth());
+    return Promise.resolve(true);
+  }
+  return synth();
+
+  function synth() {
   if (!ttsSupported() || synthBroken >= 2) { playOnline(text, rate, my, end); return Promise.resolve(false); }
 
   const go = () => {
@@ -130,7 +165,7 @@ export function speak(text, rate = 1, { gender = null, onEnd = null, isCancelled
     u.rate = rate;
     if (gender && !exact) { u.pitch = gender === 'male' ? 0.5 : 1.45; if (gender === 'male') u.rate = rate * 0.95; }
     let started = false;
-    u.onstart = () => { started = true; synthBroken = 0; };
+    u.onstart = () => { started = true; synthBroken = 0; audioStatus.source = 'Giọng của máy'; };
     u.onend = end;
     u.onerror = (e) => {
       if (my !== token || ['canceled', 'interrupted'].includes(e.error)) { end(); return; }
@@ -153,6 +188,7 @@ export function speak(text, rate = 1, { gender = null, onEnd = null, isCancelled
   // Vừa cancel() khi đang đọc: chờ một nhịp (nhiều trình duyệt nuốt câu đọc ngay sau cancel).
   if (busy) return new Promise((r) => setTimeout(() => r(go()), 60));
   return Promise.resolve(go());
+  }
 }
 
 // ---------------------------------------------------------------- mở khóa âm thanh
@@ -174,8 +210,9 @@ export function primeSpeech() {
     setAudioMode('playback');
     for (const fn of onUnlock) { try { fn(); } catch { /* bỏ qua */ } }
     const a = getPlayer();
-    if (a && !a.src) { a.src = SILENT; a.play().catch(() => {}); }
-    if (ttsSupported() && !speechSynthesis.speaking) {
+    if (a && !a.getAttribute('src')) { a.src = SILENT; a.play().catch(() => {}); }
+    // iPhone không cần câu mồi: câu rỗng có thể làm kẹt hàng đợi giọng đọc.
+    if (!IOS && ttsSupported() && !speechSynthesis.speaking) {
       try {
         const u = new SpeechSynthesisUtterance(' ');
         u.volume = 0;

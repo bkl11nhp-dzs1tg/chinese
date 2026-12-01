@@ -2,7 +2,7 @@
 // - Trang (navigation): mạng trước, mất mạng thì dùng bản đã lưu.
 // - File build có mã băm và font Google: cache trước. Ảnh/đồ họa/icon: mạng trước, mất mạng dùng cache.
 // Đổi VERSION khi cần xóa cache cũ.
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CACHE = `chinese-study-${VERSION}`;
 const PRECACHE = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png'];
 
@@ -36,6 +36,12 @@ self.addEventListener('fetch', (e) => {
   }
   if (sameOrigin && url.pathname.includes('/content/audio/')) return; // MP3 lớn: không cache
 
+  // File tiếng ngắn: lưu cả file rồi tự trả từng khúc (Safari luôn xin theo khúc, kho lưu không nhận trả lời 206).
+  if (sameOrigin && url.pathname.includes('/voice/')) {
+    e.respondWith(voice(req));
+    return;
+  }
+
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req)
@@ -65,6 +71,24 @@ self.addEventListener('fetch', (e) => {
     })),
   );
 });
+
+async function voice(req) {
+  const cache = await caches.open(CACHE);
+  let res = await cache.match(req.url);
+  if (!res) {
+    res = await fetch(req.url);
+    if (res.status !== 200) return res;
+    await cache.put(req.url, res.clone());
+  }
+  const m = (req.headers.get('Range') || '').match(/^bytes=(\d*)-(\d*)$/);
+  if (!m) return res;
+  const buf = await res.arrayBuffer();
+  const size = buf.byteLength;
+  const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2] || 0));
+  const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  if (start > end) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
+  return new Response(buf.slice(start, end + 1), { status: 206, headers: { 'Content-Type': 'audio/mpeg', 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': String(end - start + 1) } });
+}
 
 // ---------------- Thông báo nhắc học
 self.addEventListener('notificationclick', (e) => {

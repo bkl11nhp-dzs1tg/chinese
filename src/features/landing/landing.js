@@ -89,7 +89,8 @@ export async function render(root, ctx, { query = {} } = {}) {
         h('button', { class: 'btn primary big lp-go', type: 'button', onclick: start }, started ? 'Học tiếp' : 'Bắt đầu học', icon('chevron')),
         installArea),
       h('section', { class: 'lp-scene' }, card)),
-    h('div', { class: 'lp-side' }, account)));
+    h('div', { class: 'lp-side' }, account),
+    h('nav', { class: 'lp-legal', 'aria-label': 'Pháp lý' }, h('a', { href: './privacy.html' }, 'Quyền riêng tư'), h('a', { href: './terms.html' }, 'Điều khoản'))));
 
   if (query.auth) requestAnimationFrame(() => root.querySelector('.lp-acct')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
   return () => { window.removeEventListener('install:changed', paintInstall); };

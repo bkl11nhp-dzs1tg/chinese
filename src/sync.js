@@ -55,8 +55,8 @@ export async function signIn({ url, username, password, register = false, fetchI
   return acct;
 }
 
-/** Mã OAuth (Web) của Google, lấy lúc build. Trống = không hiện nút Google. */
-export const googleClientId = () => ENV.VITE_GOOGLE_CLIENT_ID || '';
+/** Mã OAuth (Web) của Google: thông tin công khai, không phải bí mật. Đặt VITE_GOOGLE_CLIENT_ID để dùng mã khác. */
+export const googleClientId = () => ENV.VITE_GOOGLE_CLIENT_ID || '264935837411-cfgnoev3ser5vf8o1fnpmq5d7au8ug4r.apps.googleusercontent.com';
 
 /** Đăng nhập bằng ID token của Google (chưa có tài khoản thì tạo). */
 export async function signInGoogle({ url, credential, fetchImpl }) {

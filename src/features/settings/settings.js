@@ -5,7 +5,7 @@ import { syncContent } from '../../content.js';
 import { loadAccount, resetSyncState } from '../../sync.js';
 import { toCsv } from '../../core/csv.js';
 import { applyTheme } from '../../app.js';
-import { chineseVoice, ttsSupported, RATES } from '../../ui/speech.js';
+import { chineseVoice, ttsSupported, RATES, speak, audioStatus } from '../../ui/speech.js';
 import { setFeedbackEnabled } from '../../ui/feedback.js';
 import { icon } from '../../ui/icons.js';
 import { askPermission, notifyPermission, testNotification, syncPushSubscription } from '../../reminder.js';
@@ -106,6 +106,16 @@ export async function render(root, ctx) {
       switchRow('show_pinyin_front', 'Hiện pinyin ở mặt trước thẻ', 'Tắt để tự nhớ cách đọc'),
       switchRow('sound_enabled', 'Âm báo & rung', 'Khi trả lời đúng/sai'),
       switchRow('games_enabled', 'Trò chơi cuối buổi học', 'Một trò nối cặp ngắn'),
+      (() => {
+        const out = h('span', { class: 'hint', 'aria-live': 'polite' });
+        const test = () => {
+          audioStatus.source = '';
+          speak('你好', s.tts_rate);
+          out.textContent = '…';
+          setTimeout(() => { out.textContent = [audioStatus.source || 'Không phát được', audioStatus.error && `(${audioStatus.error})`].filter(Boolean).join(' '); }, 2500);
+        };
+        return h('div', { class: 'form-row' }, h('label', {}, 'Thử tiếng', out), h('div', {}, h('button', { class: 'btn tinted', type: 'button', onclick: test }, icon('speaker'), '你好')));
+      })(),
       selectRow('tts_rate', 'Tốc độ đọc', voice ? `Giọng: ${voice.name}` : 'Thiết bị chưa có giọng đọc tiếng Trung', RATES.map((r) => [r, `${r}×`]), Number),
       h('div', { class: 'form-row' }, h('label', { for: 'set-remind-on' }, 'Thông báo nhắc học', h('span', { class: 'hint' }, notifyPermission() === 'denied' ? 'Trình duyệt đang chặn thông báo' : notifyPermission() === 'unsupported' ? 'Trình duyệt không hỗ trợ' : 'Khi hôm nay chưa học')),
         h('div', {}, h('input', { id: 'set-remind-on', type: 'checkbox', class: 'switch', checked: !!s.reminder_enabled && notifyPermission() === 'granted', disabled: notifyPermission() === 'unsupported', onchange: async (e) => {

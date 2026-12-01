@@ -157,14 +157,24 @@ Chọn **kiểu học** và **thời lượng** (10, 20, 30, 45 phút):
 
 → `src/core/ink.js`, `src/core/practice.js`, `src/ui/mic.js`, `src/features/exercises/handwriting.js`
 
-## 12. Nhắc học
+## 12. Phát tiếng
+
+- **iPhone, iPad và máy không có giọng tiếng Trung**: phát file tiếng đóng sẵn (từ vựng, câu bài khóa, ví dụ, bài đọc; câu hội thoại có thêm giọng nam). Câu không có file thì dùng giọng của máy, rồi đến giọng trực tuyến.
+- **Máy khác**: dùng giọng của máy; nếu không phát được sau 3 giây thì dùng file có sẵn hoặc giọng trực tuyến.
+- File tải khi nghe lần đầu rồi lưu lại, sau đó nghe được khi mất mạng.
+- **Cài đặt → Thử tiếng** phát 你好 và cho biết đang dùng nguồn nào.
+- Thêm từ hoặc câu mới: `node scripts/voice-list.js voice.json` rồi `python scripts/build-voice.py …` (hướng dẫn ở đầu file), cuối cùng `node scripts/voice-index.js`.
+
+→ `src/ui/speech.js`, `public/voice/`
+
+## 13. Nhắc học
 
 - App đang mở: đến giờ nhắc mà hôm nay chưa học quá 30 giây thì hiện thông báo.
 - Đã đăng nhập và bật nhắc: máy chủ kiểm tra mỗi 15 phút, gửi tối đa 1 thông báo mỗi ngày kể cả khi đóng app.
 
 → `src/reminder.js`, `worker/src/push.js`
 
-## 13. Lưu trữ và đồng bộ
+## 14. Lưu trữ và đồng bộ
 
 - Dữ liệu nằm **trên máy** (IndexedDB), không đăng nhập vẫn học và học offline được.
 - Đăng nhập (mật khẩu hoặc Google): tự đồng bộ khi mở app, khi ẩn tab và mỗi phút.

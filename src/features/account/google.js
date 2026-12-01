@@ -21,14 +21,14 @@ let handler = null;
 let ready = false;
 
 /** Ô chứa nút Google, hoặc null khi chưa cấu hình. onCredential(idToken). */
-export function googleButton(onCredential, { text = 'continue_with' } = {}) {
+export function googleButton(onCredential, { text = 'signin_with' } = {}) {
   const clientId = googleClientId();
   if (!clientId) return null;
   const slot = h('div', { class: 'g-slot' });
   loadGsi().then((id) => {
     if (!ready) { id.initialize({ client_id: clientId, callback: (r) => handler?.(r.credential), ux_mode: 'popup' }); ready = true; }
     handler = onCredential;
-    id.renderButton(slot, { type: 'standard', theme: 'outline', size: 'large', shape: 'pill', text, locale: 'vi', width: 280 });
+    id.renderButton(slot, { type: 'standard', theme: 'outline', size: 'large', shape: 'pill', text, locale: 'vi', width: 240 });
   }).catch(() => slot.closest('.g-wrap')?.remove());
   return slot;
 }

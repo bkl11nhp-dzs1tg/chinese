@@ -6,6 +6,7 @@ dist/
 data/audio/
 data/pack.json
 *.mp3
+!public/voice/*.mp3
 *.pdf
 
 # Kết quả test e2e

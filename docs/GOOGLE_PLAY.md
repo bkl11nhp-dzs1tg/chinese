@@ -11,7 +11,12 @@ Phần mã đã có sẵn. Các bước dưới đây cần làm bằng tài kho
 ### A1. Tạo Client ID
 
 1. Vào <https://console.cloud.google.com> → tạo project.
-2. **Google Auth Platform** (màn hình đồng ý OAuth) → loại **External** → điền tên app và email hỗ trợ. Không thêm quyền nào ngoài mặc định.
+2. **Google Auth Platform** (màn hình đồng ý OAuth) → loại **External** → điền tên app và email hỗ trợ. Không thêm quyền nào ngoài mặc định. Mục **Branding** điền:
+   - Application home page: `https://bkl11nhp-dzs1tg.github.io/chinese/`
+   - Privacy policy: `https://bkl11nhp-dzs1tg.github.io/chinese/privacy.html`
+   - Terms of service: `https://bkl11nhp-dzs1tg.github.io/chinese/terms.html`
+   - Authorized domains: `bkl11nhp-dzs1tg.github.io`
+   - Không tải logo lên (có logo thì phải chờ Google xác minh).
 3. **Clients → Create client → Web application**. Ở **Authorized JavaScript origins** thêm:
    - `https://bkl11nhp-dzs1tg.github.io`
    - `http://localhost:5173` và `http://localhost`
@@ -20,10 +25,11 @@ Phần mã đã có sẵn. Các bước dưới đây cần làm bằng tài kho
 
 ### A2. Cấu hình
 
-1. `worker/wrangler.toml`: điền `GOOGLE_CLIENT_ID = "…"`.
-2. `npm run worker:deploy` (chạy migration `0003_google.sql` rồi deploy máy chủ).
-3. GitHub → Settings → Secrets and variables → Actions → **Variables** → thêm `GOOGLE_CLIENT_ID`.
-4. Push lên `main`. Nút Google hiện ở trang đăng nhập. Chưa có biến này thì nút tự ẩn.
+Client ID đã điền sẵn trong `worker/wrangler.toml` và `src/sync.js` (mã này công khai, không phải bí mật).
+
+1. `npm run worker:deploy` (chạy migration `0003_google.sql` rồi deploy máy chủ).
+2. Push lên `main`. Nút Google hiện ở trang đăng nhập.
+3. Đổi Client ID: sửa hai file trên, hoặc đặt biến `GOOGLE_CLIENT_ID` trong GitHub → Settings → Secrets and variables → Actions → Variables.
 
 Deploy máy chủ **trước**, web **sau**.
 
@@ -112,7 +118,7 @@ Mở `https://bkl11nhp-dzs1tg.github.io/.well-known/assetlinks.json` thấy nộ
 
 | Mục | Điền |
 |---|---|
-| Privacy policy | `https://bkl11nhp-dzs1tg.github.io/chinese/privacy.html` (thay chỗ `[EMAIL LIÊN HỆ]` trong `public/privacy.html` trước) |
+| Privacy policy | `https://bkl11nhp-dzs1tg.github.io/chinese/privacy.html` |
 | Account deletion URL | `https://bkl11nhp-dzs1tg.github.io/chinese/privacy.html#xoa` |
 | Data safety | Tên đăng nhập, mã người dùng Google, hoạt động trong app (tiến độ). Mã hóa khi truyền: có. Xóa được: có. Chia sẻ cho quảng cáo: không |
 | Ads | Không |

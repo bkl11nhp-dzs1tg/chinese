@@ -203,7 +203,7 @@ function renderSignedIn(root, ctx, acct) {
     if (!u.google) {
       const b = googleButton(async (credential) => {
         try { await linkGoogle(credential); linkSlot.replaceChildren(); toast('Đã liên kết Google'); } catch (e) { toast(e.message); }
-      }, { text: 'signin_with' });
+      });
       if (b) linkSlot.append(h('div', { class: 'g-wrap' }, b));
     } else if (!u.password) {
       const b = googleButton(async (credential) => {

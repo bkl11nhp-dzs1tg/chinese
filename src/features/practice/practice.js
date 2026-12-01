@@ -154,7 +154,7 @@ export async function renderHub(root, ctx, { query = {}, name } = {}) {
       h('span', { class: 'sc-change' }, 'Đổi', icon('chevron'))),
 
     tab === 'skills' ? h('div', { class: 'skill-grid' }, SKILLS.map((k) => {
-      const disabled = (k.id === 'listen' && !ttsSupported()) ? 'Máy không có giọng đọc' : (k.id === 'speak' && !speechOk() ? 'Tự đánh giá khi đọc' : null);
+      const disabled = (k.id === 'speak' && !speechOk() ? 'Tự đánh giá khi đọc' : null);
       const st = stats[k.id];
       return h('a', { class: ['skill-card', `tone-${k.tone}`], href: `#/practice/${k.id}?scope=${scope}` },
         h('span', { class: 'sk-ic' }, icon(k.icon)),
