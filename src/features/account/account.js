@@ -200,17 +200,22 @@ function renderSignedIn(root, ctx, acct) {
   const dangerSlot = danger.querySelector('button');
   accountInfo().then((u) => {
     if (!u) return;
+    // Đang đăng nhập rồi nên không hiện nút "Đăng nhập": một dòng cho biết đã liên kết hay chưa.
+    const linked = () => linkSlot.replaceChildren(h('div', { class: 'sync-box' }, h('div', { class: 'sb-row' }, icon('link'), h('span', { class: 'grow' }, 'Google'), h('b', { class: 'g-linked' }, icon('check'), 'Đã liên kết'))));
     if (!u.google) {
       const b = googleButton(async (credential) => {
-        try { await linkGoogle(credential); linkSlot.replaceChildren(); toast('Đã liên kết Google'); } catch (e) { toast(e.message); }
-      });
-      if (b) linkSlot.append(h('div', { class: 'g-wrap' }, b));
-    } else if (!u.password) {
+        try { await linkGoogle(credential); linked(); toast('Đã liên kết Google'); } catch (e) { toast(e.message); }
+      }, { iconOnly: true });
+      if (b) linkSlot.append(h('div', { class: 'sync-box g-wrap' }, h('div', { class: 'sb-row' }, icon('link'), h('span', { class: 'grow' }, 'Liên kết Google'), b)));
+      return;
+    }
+    linked();
+    if (!u.password) {
       const b = googleButton(async (credential) => {
         if (!(await confirmDialog({ title: 'Xóa tài khoản?', body: 'Không thể hoàn tác.', ok: 'Xóa vĩnh viễn', danger: true }))) return;
         try { await deleteAccount(ctx.repo, { credential }); toast('Đã xóa tài khoản'); window.dispatchEvent(new Event('sync:changed')); ctx.navigate(`account?r=${Date.now()}`); } catch (e) { toast(e.message); }
       });
-      if (b) dangerSlot.replaceWith(h('div', { class: 'g-wrap' }, b));
+      if (b) dangerSlot.replaceWith(h('div', { class: 'g-wrap' }, h('p', { class: 'small center' }, 'Xác nhận bằng Google'), b));
     }
   }).catch(() => {});
 
